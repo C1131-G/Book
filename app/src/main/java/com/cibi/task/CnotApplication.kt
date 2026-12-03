@@ -45,6 +45,8 @@ class CnotApplication : Application() {
             notes.sync(owner)
             books.sync(owner)
             graph.sync(owner)
+            // A new phone may have just downloaded trash that already expired.
+            trash.sync(owner)
         }
 
     suspend fun deleteAllCnotData(owner: String) =
