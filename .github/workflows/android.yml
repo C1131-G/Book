@@ -50,14 +50,19 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Test offline storage
         env:
-          CNOT_SUPABASE_URL: https://example.supabase.co
-          CNOT_SUPABASE_PUBLISHABLE_KEY: test-key
+          CNOT_SUPABASE_URL: ${{ vars.CNOT_SUPABASE_URL }}
+          CNOT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.CNOT_SUPABASE_PUBLISHABLE_KEY }}
+          CNOT_TEST_EMAIL: ${{ secrets.CNOT_TEST_EMAIL }}
+          CNOT_TEST_PASSWORD: ${{ secrets.CNOT_TEST_PASSWORD }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: aosp_atd
-          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+          script: >-
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon
+            -Pandroid.testInstrumentationRunnerArguments.cnot_test_email="$CNOT_TEST_EMAIL"
+            -Pandroid.testInstrumentationRunnerArguments.cnot_test_password="$CNOT_TEST_PASSWORD"
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [checks, emulator]
