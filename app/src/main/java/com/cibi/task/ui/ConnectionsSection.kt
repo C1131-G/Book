@@ -61,7 +61,7 @@ internal fun ConnectionsSection(
         CellDivider()
         ActionCell("Connect to…", { scope.launch { if (saveCurrent()) choosing = true } })
     }
-    SectionFooter("Connect notes, daily pages, and topics. Each connection appears on both items.")
+    SectionFooter("Connect notes, daily pages, topics, and books. Each connection appears on both items.")
     if (choosing) {
         val choices = nodes.filter { it.key != current.key && it.key !in connectedKeys }.sortedBy { it.title.lowercase() }
         AlertDialog(
@@ -79,7 +79,7 @@ internal fun ConnectionsSection(
                             }
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                "${target.title} · ${if (target.type == "topic") "Topic" else "Note"}",
+                                "${target.title} · ${nodeTypeLabel(target.type)}",
                             )
                         }
                     }

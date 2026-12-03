@@ -27,8 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.cibi.task.CnotApplication
+import com.cibi.task.data.Book
 import com.cibi.task.data.GraphNode
 import com.cibi.task.data.Note
+import com.cibi.task.data.ReadingSession
 import com.cibi.task.data.Topic
 import com.cibi.task.data.node
 import kotlinx.coroutines.launch
@@ -48,12 +50,20 @@ fun CnotHome(
     val topics by app.graph.topics(owner).collectAsState(initial = emptyList())
     val connections by app.graph.connections(owner).collectAsState(initial = emptyList())
     val pendingGraph by app.graph.pending(owner).collectAsState(initial = 0)
-    val nodes = notes.map { it.node() } + topics.map { it.node() }
+    val books by app.books.books(owner).collectAsState(initial = emptyList())
+    val chapters by app.books.chapters(owner).collectAsState(initial = emptyList())
+    val sessions by app.books.sessions(owner).collectAsState(initial = emptyList())
+    val covers by app.books.covers(owner).collectAsState(initial = emptyList())
+    val pendingBooks by app.books.pending(owner).collectAsState(initial = 0)
+    val nodes = notes.map { it.node() } + topics.map { it.node() } + books.map { it.node() }
     val work by remember(
         app,
     ) { WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow("cnot-sync") }.collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<Note?>(null) }
     var editingTopic by remember { mutableStateOf<Topic?>(null) }
+    var editingBook by remember { mutableStateOf<Book?>(null) }
+    var requestedSession by remember { mutableStateOf<ReadingSession?>(null) }
+    var shelfOpen by remember { mutableStateOf(false) }
     var graphOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
@@ -72,27 +82,53 @@ fun CnotHome(
         editingTopic = topic
     }
 
+    fun openBook(
+        book: Book,
+        session: ReadingSession? = null,
+    ) {
+        app.books.startEditing(book.id)
+        requestedSession = session
+        editingBook = book
+    }
+
     fun openNode(node: GraphNode) {
         editing = null
         editingTopic = null
+        editingBook = null
         graphOpen = false
         searchOpen = false
-        if (node.type == "note") {
-            notes.firstOrNull { it.id == node.id }?.let { openNote(it) }
-        } else {
-            topics.firstOrNull { it.id == node.id }?.let { openTopic(it) }
+        shelfOpen = false
+        when (node.type) {
+            "note" -> notes.firstOrNull { it.id == node.id }?.let { openNote(it) }
+            "topic" -> topics.firstOrNull { it.id == node.id }?.let { openTopic(it) }
+            "book" -> books.firstOrNull { it.id == node.id }?.let { openBook(it) }
         }
+    }
+
+    fun openSession(session: ReadingSession) {
+        editing = null
+        editingTopic = null
+        editingBook = null
+        shelfOpen = false
+        books.firstOrNull { it.id == session.bookId }?.let { openBook(it, session) }
     }
     val filtered =
         notes.filter {
             (selectedGroup == null || it.groupName == selectedGroup) &&
                 (selectedTag == null || it.tags.split(',').any { tag -> tag.trim().equals(selectedTag, true) })
         }
-    val pending = notes.count { it.dirty } + photos.count { it.dirty } + pendingGraph
+    val pending = notes.count { it.dirty } + photos.count { it.dirty } + pendingGraph + pendingBooks
     if (graphOpen) {
         GraphScreen(nodes, connections, { graphOpen = false }, ::openNode)
     } else if (searchOpen) {
-        SearchScreen(notes, topics, { searchOpen = false }, ::openNode)
+        SearchScreen(notes, topics, { searchOpen = false }, ::openNode, books, chapters)
+    } else if (shelfOpen) {
+        BookshelfScreen(
+            books,
+            { shelfOpen = false },
+            { openBook(Book(UUID.randomUUID().toString(), owner, "", updatedAt = System.currentTimeMillis())) },
+            { openBook(it) },
+        )
     } else {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
             Spacer(Modifier.height(28.dp))
@@ -163,6 +199,8 @@ fun CnotHome(
                     ActionCell("Search", { searchOpen = true })
                     CellDivider()
                     ActionCell("Your graph", { graphOpen = true })
+                    CellDivider()
+                    ActionCell("Bookshelf", { shelfOpen = true })
                     CellDivider()
                     ActionCell(
                         "New topic",
@@ -259,9 +297,33 @@ fun CnotHome(
                 app,
                 note,
                 photos.filter { it.noteId == note.id },
+                notes,
+                books,
+                chapters,
+                sessions,
                 nodes,
                 connections,
                 onClose = { editing = null },
+                onOpen = ::openNode,
+                onOpenSession = ::openSession,
+            )
+        }
+    }
+    editingBook?.let { book ->
+        key(book.id) {
+            BookEditor(
+                app,
+                book,
+                chapters.filter { it.bookId == book.id },
+                sessions.filter { it.bookId == book.id },
+                covers.filter { it.bookId == book.id },
+                nodes,
+                connections,
+                requestedSession,
+                onClose = {
+                    editingBook = null
+                    requestedSession = null
+                },
                 onOpen = ::openNode,
             )
         }

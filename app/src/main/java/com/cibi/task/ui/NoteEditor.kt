@@ -47,10 +47,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.cibi.task.CnotApplication
+import com.cibi.task.data.Book
+import com.cibi.task.data.Chapter
 import com.cibi.task.data.Connection
 import com.cibi.task.data.GraphNode
 import com.cibi.task.data.Note
 import com.cibi.task.data.Photo
+import com.cibi.task.data.ReadingSession
 import com.cibi.task.data.node
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -60,10 +63,15 @@ internal fun NoteEditor(
     app: CnotApplication,
     note: Note,
     photos: List<Photo>,
+    notes: List<Note>,
+    books: List<Book>,
+    chapters: List<Chapter>,
+    sessions: List<ReadingSession>,
     nodes: List<GraphNode>,
     connections: List<Connection>,
     onClose: () -> Unit,
     onOpen: (GraphNode) -> Unit,
+    onOpenSession: (ReadingSession) -> Unit,
 ) {
     DisposableEffect(note.id) {
         onDispose {
@@ -216,6 +224,28 @@ internal fun NoteEditor(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
+            note.dailyDate?.let { date ->
+                DailyActivitySection(
+                    date,
+                    note.id,
+                    notes,
+                    books,
+                    chapters,
+                    sessions,
+                    onOpen = { node ->
+                        scope.launch {
+                            save()
+                            onOpen(node)
+                        }
+                    },
+                    onOpenSession = { session ->
+                        scope.launch {
+                            save()
+                            onOpenSession(session)
+                        }
+                    },
+                )
+            }
             ConnectionsSection(app, note.ownerId, note.copy(title = title).node(), nodes, connections, {
                 save()
                 true

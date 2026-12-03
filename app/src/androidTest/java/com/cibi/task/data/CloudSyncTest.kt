@@ -60,7 +60,36 @@ class CloudSyncTest {
                 val topic = Topic(UUID.randomUUID().toString(), owner, "Cloud topic", updatedAt = System.currentTimeMillis())
                 graph.saveTopic(topic, "Cloud topic", "A saved topic", "Ideas")
                 graph.setConnection(owner, note.node(), topic.node(), true)
+                val books = BookRepository(context, first, client)
+                val book = Book(UUID.randomUUID().toString(), owner, "Offline book", updatedAt = System.currentTimeMillis())
+                books.saveBook(book, "Offline book", "Author", "Description", "want_to_buy", "reading", 4, "Review")
+                val chapter =
+                    Chapter(
+                        UUID.randomUUID().toString(),
+                        owner,
+                        book.id,
+                        "Chapter one",
+                        position = 0,
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                books.saveChapter(chapter, chapter.title, "Chapter thoughts", false)
+                val session =
+                    ReadingSession(
+                        UUID.randomUUID().toString(),
+                        owner,
+                        book.id,
+                        chapter.id,
+                        "2026-12-03",
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                books.saveSession(session, session.readDate, "Reading thoughts")
+                books.addCover(owner, book.id, uri)
+                val cover = books.covers(owner).first().single()
+                books.sync(owner)
+                graph.setConnection(owner, book.node(), note.node(), true)
                 graph.sync(owner)
+                books.saveBook(book, "Offline book", "Author", "Description", "want_to_buy", "reading", null, "")
+                books.sync(owner)
                 assertEquals(0, repo.pending(owner))
                 assertFalse(first.notes().note(owner, note.id)!!.dirty)
                 assertTrueDelete(repo.photoFile(photo))
@@ -70,6 +99,41 @@ class CloudSyncTest {
                 assertEquals("Personal thought", restoredNote.body)
                 val restoredPhoto = restored.photos(owner).first().single { it.id == photo.id }
                 assertArrayEquals(bytes, restored.photoFile(restoredPhoto).readBytes())
+                assertTrueDelete(books.coverFile(cover))
+                val restoredBooks = BookRepository(context, second, client)
+                restoredBooks.sync(owner)
+                val restoredBook = restoredBooks.books(owner).first().single { it.id == book.id }
+                assertEquals("want_to_buy", restoredBook.ownership)
+                assertEquals("reading", restoredBook.status)
+                assertEquals(null, restoredBook.rating)
+                assertEquals("", restoredBook.review)
+                assertEquals(
+                    "Chapter thoughts",
+                    restoredBooks
+                        .chapters(owner)
+                        .first()
+                        .single { it.id == chapter.id }
+                        .notes,
+                )
+                assertTrue(
+                    restoredBooks
+                        .chapters(owner)
+                        .first()
+                        .single { it.id == chapter.id }
+                        .isRead,
+                )
+                assertEquals(
+                    "Reading thoughts",
+                    restoredBooks
+                        .sessions(owner)
+                        .first()
+                        .single { it.id == session.id }
+                        .notes,
+                )
+                assertArrayEquals(
+                    bytes,
+                    restoredBooks.coverFile(restoredBooks.covers(owner).first().single { it.id == cover.id }).readBytes(),
+                )
                 val restoredGraph = GraphRepository(second, client)
                 restoredGraph.sync(owner)
                 assertEquals(
@@ -80,6 +144,7 @@ class CloudSyncTest {
                         .single { it.id == topic.id }
                         .description,
                 )
+                assertTrue(restoredGraph.connections(owner).first().any { it.other(book.node()) == note.node().key })
                 val edge = restoredGraph.connections(owner).first().single { it.other(note.node()) == topic.node().key }
                 assertEquals(note.node().key, edge.other(topic.node()))
                 restoredGraph.setConnection(owner, note.node(), topic.node(), false)

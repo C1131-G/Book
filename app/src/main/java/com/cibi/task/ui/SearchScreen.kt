@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.cibi.task.data.Book
+import com.cibi.task.data.Chapter
 import com.cibi.task.data.GraphNode
 import com.cibi.task.data.Note
 import com.cibi.task.data.Topic
@@ -31,6 +33,8 @@ internal fun SearchScreen(
     topics: List<Topic>,
     onBack: () -> Unit,
     onOpen: (GraphNode) -> Unit,
+    books: List<Book> = emptyList(),
+    chapters: List<Chapter> = emptyList(),
 ) {
     var query by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("All") }
@@ -61,16 +65,30 @@ internal fun SearchScreen(
                             topic.groupName.contains(words, true)
                     )
             }.map { it.node() }
-    val results = (noteResults + topicResults).sortedBy { it.title.lowercase() }
+    val bookResults =
+        books
+            .filter { book ->
+                (type == "All" || type == "Books") &&
+                    group.isBlank() &&
+                    (
+                        words.isBlank() ||
+                            book.title.contains(words, true) ||
+                            book.author.contains(words, true) ||
+                            book.description.contains(words, true) ||
+                            book.review.contains(words, true) ||
+                            chapters.any { it.bookId == book.id && (it.title.contains(words, true) || it.notes.contains(words, true)) }
+                    )
+            }.map { it.node() }
+    val results = (noteResults + topicResults + bookResults).sortedBy { it.title.lowercase() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
         Spacer(Modifier.height(28.dp))
-        LargeTitle("Search", "Find a note, daily page, or topic.")
+        LargeTitle("Search", "Find a note, topic, or book.")
         Spacer(Modifier.height(18.dp))
         AppleTextField(query, { query = it }, label = { Text("Search your notes") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         AppleTextField(group, { group = it }, label = { Text("Filter by group") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row {
-            listOf("All", "Notes", "Topics").forEach { option ->
+            listOf("All", "Notes", "Topics", "Books").forEach { option ->
                 TextButton(onClick = { type = option }) { Text(if (type == option) "$option ✓" else option) }
             }
         }
@@ -81,7 +99,7 @@ internal fun SearchScreen(
             InsetGroup {
                 results.forEachIndexed { index, node ->
                     if (index > 0) CellDivider()
-                    CellRow(onClick = { onOpen(node) }) { Text("${node.title} · ${if (node.type == "topic") "Topic" else "Note"}") }
+                    CellRow(onClick = { onOpen(node) }) { Text("${node.title} · ${nodeTypeLabel(node.type)}") }
                 }
             }
         }

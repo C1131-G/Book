@@ -42,7 +42,7 @@ class NotesRepository(
 
     suspend fun pending(owner: String) =
         dao.pendingNotes(owner) + dao.pendingPhotos(owner) + database.graph().pendingTopics(owner) +
-            database.graph().pendingConnections(owner)
+            database.graph().pendingConnections(owner) + database.books().pending(owner)
 
     suspend fun daily(
         owner: String,

@@ -1,5 +1,6 @@
 package com.cibi.task.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -27,6 +28,7 @@ data class Note(
     val baseUpdatedAt: Long? = null,
     val dirty: Boolean = true,
     val deleted: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val createdAt: Long = updatedAt,
 )
 
 @Entity(tableName = "photos", indices = [Index("ownerId"), Index("noteId")])
@@ -109,11 +111,20 @@ interface NotesDao {
     suspend fun pendingPhotos(owner: String): Int
 }
 
-@Database(entities = [Note::class, Photo::class, Topic::class, Connection::class], version = 2, exportSchema = false)
+@Database(
+    entities = [
+        Note::class, Photo::class, Topic::class, Connection::class,
+        Book::class, Chapter::class, ReadingSession::class, BookCover::class,
+    ],
+    version = 3,
+    exportSchema = false,
+)
 abstract class CnotDatabase : RoomDatabase() {
     abstract fun notes(): NotesDao
 
     abstract fun graph(): GraphDao
+
+    abstract fun books(): BookDao
 }
 
 @Serializable
@@ -127,12 +138,26 @@ data class RemoteNote(
     @SerialName("daily_date") val dailyDate: String?,
     @SerialName("updated_at_ms") val updatedAt: Long,
     val deleted: Boolean,
+    @SerialName("created_at_ms") val createdAt: Long,
 )
 
-fun Note.remote() = RemoteNote(id, ownerId, title, body, groupName, tags, dailyDate, updatedAt, deleted)
+fun Note.remote() = RemoteNote(id, ownerId, title, body, groupName, tags, dailyDate, updatedAt, deleted, createdAt)
 
 fun RemoteNote.local() =
-    Note(id, ownerId, title, body, groupName, tags, dailyDate, updatedAt, baseUpdatedAt = updatedAt, dirty = false, deleted = deleted)
+    Note(
+        id,
+        ownerId,
+        title,
+        body,
+        groupName,
+        tags,
+        dailyDate,
+        updatedAt,
+        baseUpdatedAt = updatedAt,
+        dirty = false,
+        deleted = deleted,
+        createdAt = createdAt,
+    )
 
 @Serializable
 data class RemotePhoto(

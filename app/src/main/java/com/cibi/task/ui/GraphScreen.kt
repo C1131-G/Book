@@ -121,13 +121,13 @@ internal fun GraphScreen(
                 }
             }
         }
-        if (nodes.isEmpty()) SectionFooter("Create a note or topic to start your graph.")
+        if (nodes.isEmpty()) SectionFooter("Create a note, topic, or book to start your graph.")
         SectionHeader("Open an item")
         if (ordered.isNotEmpty()) {
             InsetGroup {
                 ordered.forEachIndexed { index, node ->
                     if (index > 0) CellDivider()
-                    CellRow(onClick = { onOpen(node) }) { Text("${node.title} · ${if (node.type == "topic") "Topic" else "Note"}") }
+                    CellRow(onClick = { onOpen(node) }) { Text("${node.title} · ${nodeTypeLabel(node.type)}") }
                 }
             }
         }
