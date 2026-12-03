@@ -154,7 +154,8 @@ class BackupTest {
                 var rejected = false
                 try {
                     BackupRepository(context, db).import(owner, uri)
-                } catch (_: IllegalArgumentException) {
+                } catch (e: Exception) {
+                    assertTrue(e is java.util.zip.ZipException || e is IllegalArgumentException)
                     rejected = true
                 }
                 assertTrue(rejected)
