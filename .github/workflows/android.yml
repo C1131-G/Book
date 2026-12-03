@@ -1,12 +1,40 @@
-name: Android
+name: Android checks and release
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   checks:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Install SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check, test and build
+        env:
+          CNOT_SUPABASE_URL: ${{ vars.CNOT_SUPABASE_URL }}
+          CNOT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.CNOT_SUPABASE_PUBLISHABLE_KEY }}
+        run: ./gradlew :app:ktlintCheck :app:lint :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnot-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+  emulator:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -15,12 +43,66 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build and test
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test offline storage
+        env:
+          CNOT_SUPABASE_URL: https://example.supabase.co
+          CNOT_SUPABASE_PUBLISHABLE_KEY: test-key
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: aosp_atd
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, emulator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Install SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare release signing
+        env:
+          CNOT_RELEASE_KEYSTORE_BASE64: ${{ secrets.CNOT_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$CNOT_RELEASE_KEYSTORE_BASE64"
+          printf '%s' "$CNOT_RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cnot.jks"
+      - name: Build and verify release
         env:
           CNOT_SUPABASE_URL: ${{ vars.CNOT_SUPABASE_URL }}
           CNOT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.CNOT_SUPABASE_PUBLISHABLE_KEY }}
-        run: ./gradlew :app:lint :app:testDebugUnitTest :app:assembleDebug
+          CNOT_RELEASE_STORE_FILE: ${{ runner.temp }}/cnot.jks
+          CNOT_RELEASE_STORE_PASSWORD: ${{ secrets.CNOT_RELEASE_STORE_PASSWORD }}
+          CNOT_RELEASE_KEY_ALIAS: ${{ secrets.CNOT_RELEASE_KEY_ALIAS }}
+          CNOT_RELEASE_KEY_PASSWORD: ${{ secrets.CNOT_RELEASE_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: cnot-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: cnot-signed-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          cp app/build/outputs/apk/release/app-release.apk "cnot-$version.apk"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            gh release upload "v$version" "cnot-$version.apk" --clobber
+          else
+            gh release create "v$version" "cnot-$version.apk" --title "Cnot $version" --notes "$(git log -1 --format=%B)" --target "$GITHUB_SHA" --latest
+          fi

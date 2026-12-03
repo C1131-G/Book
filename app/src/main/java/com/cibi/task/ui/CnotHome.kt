@@ -1,0 +1,203 @@
+@file:Suppress("ktlint:standard:function-naming")
+
+package com.cibi.task.ui
+
+import android.app.DatePickerDialog
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.cibi.task.CnotApplication
+import com.cibi.task.data.Note
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.util.UUID
+
+@Composable
+fun CnotHome(
+    app: CnotApplication,
+    owner: String,
+    onSignOut: () -> Unit,
+    message: String?,
+) {
+    val scope = rememberCoroutineScope()
+    val notes by app.notes.notes(owner).collectAsState(initial = emptyList())
+    val photos by app.notes.photos(owner).collectAsState(initial = emptyList())
+    val work by remember(
+        app,
+    ) { WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow("cnot-sync") }.collectAsState(initial = emptyList())
+    var editing by remember { mutableStateOf<Note?>(null) }
+    var settings by remember { mutableStateOf(false) }
+    var selectedGroup by remember { mutableStateOf<String?>(null) }
+    var selectedTag by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    fun openNote(note: Note) {
+        app.notes.startEditing(note.id)
+        editing = note
+    }
+    val filtered =
+        notes.filter {
+            (selectedGroup == null || it.groupName == selectedGroup) &&
+                (selectedTag == null || it.tags.split(',').any { tag -> tag.trim().equals(selectedTag, true) })
+        }
+    val pending = notes.count { it.dirty } + photos.count { it.dirty }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
+        Spacer(Modifier.height(28.dp))
+        LargeTitle(
+            if (settings) "Settings" else "Cnot",
+            if (settings) "Your space, your records." else "A place for everything on your mind.",
+        )
+        (notice ?: message)?.let { SectionFooter(it) }
+        if (settings) {
+            SectionHeader("Your data")
+            InsetGroup {
+                CellRow {
+                    val state = work.lastOrNull()?.state
+                    Text(
+                        when {
+                            state == WorkInfo.State.RUNNING -> "Syncing…"
+                            pending > 0 -> "$pending change(s) waiting to sync"
+                            state == WorkInfo.State.ENQUEUED -> "Waiting to sync"
+                            state == WorkInfo.State.FAILED -> "Sync failed. Tap Sync now to retry."
+                            state == WorkInfo.State.SUCCEEDED -> "Synced"
+                            else -> "Sync status unavailable"
+                        },
+                    )
+                }
+                CellDivider()
+                ActionCell("Sync now", {
+                    app.scheduleSync()
+                    notice = "Sync queued. Your changes stay on this phone until uploaded."
+                })
+                CellDivider()
+                CellRow {
+                    Text(
+                        "Cloud: " +
+                            com.cibi.task.BuildConfig.SUPABASE_URL
+                                .substringAfter("://")
+                                .substringBefore('.'),
+                    )
+                }
+            }
+            AppUpdateSection()
+            SectionHeader("Account")
+            InsetGroup { ActionCell("Sign out", onSignOut) }
+            SectionFooter("Cnot uses your existing account and keeps its own notes and photos.")
+        } else {
+            SectionHeader("Capture")
+            InsetGroup {
+                ActionCell("New note", { openNote(Note(UUID.randomUUID().toString(), owner, updatedAt = System.currentTimeMillis())) })
+                CellDivider()
+                ActionCell("Today's page", {
+                    scope.launch {
+                        openNote(app.notes.daily(owner, LocalDate.now().toString()))
+                        app.scheduleSync()
+                    }
+                })
+                CellDivider()
+                ActionCell("Choose a day", {
+                    val today = LocalDate.now()
+                    DatePickerDialog(context, { _, year, month, day ->
+                        scope.launch {
+                            openNote(app.notes.daily(owner, LocalDate.of(year, month + 1, day).toString()))
+                            app.scheduleSync()
+                        }
+                    }, today.year, today.monthValue - 1, today.dayOfMonth).show()
+                })
+            }
+            val groups =
+                notes
+                    .map { it.groupName }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .sorted()
+            if (groups.isNotEmpty()) {
+                SectionHeader("Groups")
+                InsetGroup {
+                    ActionCell(if (selectedGroup == null) "All notes ✓" else "All notes", { selectedGroup = null })
+                    groups.forEach { group ->
+                        CellDivider()
+                        ActionCell(
+                            if (selectedGroup ==
+                                group
+                            ) {
+                                "$group ✓"
+                            } else {
+                                group
+                            },
+                            { selectedGroup = group },
+                        )
+                    }
+                }
+            }
+            val allTags =
+                notes
+                    .flatMap { it.tags.split(',') }
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .sorted()
+            if (allTags.isNotEmpty()) {
+                SectionHeader("Tags")
+                InsetGroup {
+                    ActionCell(if (selectedTag == null) "All tags ✓" else "All tags", { selectedTag = null })
+                    allTags.forEach { tag ->
+                        CellDivider()
+                        ActionCell(if (selectedTag == tag) "$tag ✓" else tag, { selectedTag = tag })
+                    }
+                }
+            }
+            SectionHeader(selectedGroup ?: "Your notes")
+            if (filtered.isEmpty()) {
+                SectionFooter("Your notes will appear here.")
+            } else {
+                InsetGroup {
+                    filtered.forEachIndexed { index, note ->
+                        if (index > 0) CellDivider()
+                        CellRow(onClick = { openNote(note) }) {
+                            Column {
+                                Text(note.title.ifBlank { note.dailyDate ?: "Untitled note" })
+                                val details =
+                                    listOfNotNull(
+                                        note.groupName.takeIf { it.isNotBlank() },
+                                        note.tags.takeIf { it.isNotBlank() },
+                                    ).joinToString(" · ")
+                                if (details.isNotBlank()) {
+                                    Text(
+                                        details,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Apple.colors.secondaryLabel,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        TextButton(onClick = { settings = !settings }) { Text(if (settings) "Home" else "Settings") }
+        Spacer(Modifier.height(30.dp))
+    }
+    editing?.let { note -> NoteEditor(app, note, photos.filter { it.noteId == note.id }, onClose = { editing = null }) }
+}
