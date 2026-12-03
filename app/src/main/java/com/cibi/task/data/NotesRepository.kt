@@ -42,20 +42,46 @@ class NotesRepository(
 
     suspend fun pending(owner: String) =
         dao.pendingNotes(owner) + dao.pendingPhotos(owner) + database.graph().pendingTopics(owner) +
-            database.graph().pendingConnections(owner) + database.books().pending(owner)
+            database.graph().pendingConnections(owner) + database.books().pending(owner) + database.trash().pending(owner)
 
     suspend fun daily(
         owner: String,
         date: String,
     ): Note =
         database.withTransaction {
-            dao.daily(owner, date) ?: Note(
-                id = UUID.nameUUIDFromBytes("cnot:$owner:$date".toByteArray()).toString(),
-                ownerId = owner,
-                title = date,
-                dailyDate = date,
-                updatedAt = System.currentTimeMillis(),
-            ).also { dao.save(it) }
+            val existing = dao.daily(owner, date)
+            if (existing != null) {
+                if (existing.deleted) {
+                    check(
+                        database.trash().requests(owner).none {
+                            it.type == "note" && it.itemId == existing.id
+                        },
+                    ) { "This daily page is being permanently deleted. Sync before creating it again." }
+                    val restored =
+                        existing.copy(
+                            deleted = false,
+                            dirty = true,
+                            revision = existing.revision + 1,
+                            updatedAt =
+                                maxOf(
+                                    System.currentTimeMillis(),
+                                    existing.updatedAt + 1,
+                                ),
+                        )
+                    dao.save(restored)
+                    restored
+                } else {
+                    existing
+                }
+            } else {
+                Note(
+                    id = UUID.nameUUIDFromBytes("cnot:$owner:$date".toByteArray()).toString(),
+                    ownerId = owner,
+                    title = date,
+                    dailyDate = date,
+                    updatedAt = System.currentTimeMillis(),
+                ).also { dao.save(it) }
+            }
         }
 
     suspend fun save(
@@ -127,6 +153,14 @@ class NotesRepository(
             // Preserve both versions when the server changed since the local edit began.
             val existing = client.cnotRows<RemoteNote>("cnot_notes", owner)
             database.withTransaction {
+                val remoteDates = existing.mapNotNull { note -> note.dailyDate?.let { it to note.id } }.toMap()
+                for (local in dao.dirtyNotes(owner)) {
+                    val date = local.dailyDate ?: continue
+                    val remoteId = remoteDates[date] ?: continue
+                    if (remoteId != local.id) {
+                        dao.save(local.copy(dailyDate = null, revision = local.revision + 1))
+                    }
+                }
                 for (remote in existing) {
                     if (remote.id in editing) continue
                     val local = dao.note(owner, remote.id) ?: continue

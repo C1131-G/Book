@@ -151,6 +151,73 @@ class CloudSyncTest {
                 restoredGraph.sync(owner)
                 graph.sync(owner)
                 assertTrue(graph.connections(owner).first().none { it.other(note.node()) == topic.node().key })
+                val archive =
+                    File(context.cacheDir, "updates/cloud-backup.zip").apply {
+                        parentFile!!.mkdirs()
+                        createNewFile()
+                    }
+                val archiveUri = FileProvider.getUriForFile(context, "${context.packageName}.updates", archive)
+                BackupRepository(context, first).export(owner, archiveUri)
+                val trash = TrashRepository(context, first, client)
+                trash.setDeleted(owner, "note", note.id, true)
+                trash.setDeleted(owner, "book", book.id, true)
+                repo.sync(owner)
+                books.sync(owner)
+                graph.sync(owner)
+                restored.sync(owner)
+                restoredBooks.sync(owner)
+                assertTrue(restored.notes(owner).first().none { it.id == note.id })
+                assertTrue(restoredBooks.books(owner).first().none { it.id == book.id })
+                val restoredTrash = TrashRepository(context, second, client)
+                assertTrue(restoredTrash.notes(owner).first().any { it.id == note.id })
+                assertTrue(restoredTrash.books(owner).first().any { it.id == book.id })
+                restoredTrash.setDeleted(owner, "note", note.id, false)
+                restoredTrash.setDeleted(owner, "book", book.id, false)
+                restored.sync(owner)
+                restoredBooks.sync(owner)
+                restoredGraph.sync(owner)
+                assertTrue(restoredGraph.connections(owner).first().any { it.other(book.node()) == note.node().key })
+                restoredTrash.setDeleted(owner, "book", book.id, true)
+                restoredBooks.sync(owner)
+                restoredTrash.permanentlyDelete(owner, "book", book.id)
+                restoredTrash.sync(owner)
+                assertTrue(client.cnotRows<Book>("cnot_books", owner).none { it.id == book.id })
+                assertTrue(client.cnotRows<Chapter>("cnot_chapters", owner).none { it.bookId == book.id })
+                assertTrue(client.cnotRows<BookCover>("cnot_book_covers", owner).none { it.bookId == book.id })
+                assertTrue(!restoredBooks.coverFile(cover).exists())
+                val importedDb = Room.inMemoryDatabaseBuilder(context, CnotDatabase::class.java).build()
+                try {
+                    BackupRepository(context, importedDb).import(owner, archiveUri)
+                    val importedNotes = NotesRepository(context, importedDb, client)
+                    val importedBooks = BookRepository(context, importedDb, client)
+                    val importedGraph = GraphRepository(importedDb, client)
+                    importedNotes.sync(owner)
+                    importedBooks.sync(owner)
+                    importedGraph.sync(owner)
+                    val copy = importedBooks.books(owner).first().single { it.id != book.id }
+                    assertEquals(
+                        "Chapter thoughts",
+                        importedBooks
+                            .chapters(owner)
+                            .first()
+                            .single { it.bookId == copy.id }
+                            .notes,
+                    )
+                    assertTrue(importedGraph.connections(owner).first().any { it.fromId == copy.id || it.toId == copy.id })
+                    assertTrue(client.cnotRows<Book>("cnot_books", owner).any { it.id == copy.id })
+                    val clear = TrashRepository(context, importedDb, client)
+                    clear.enqueueAll(owner)
+                    clear.sync(owner)
+                    assertTrue(client.cnotRows<RemoteNote>("cnot_notes", owner).isEmpty())
+                    assertTrue(client.cnotRows<RemoteTopic>("cnot_topics", owner).isEmpty())
+                    assertTrue(client.cnotRows<Book>("cnot_books", owner).isEmpty())
+                    assertTrue(client.cnotRows<RemotePhoto>("cnot_photos", owner).isEmpty())
+                    assertTrue(client.cnotRows<BookCover>("cnot_book_covers", owner).isEmpty())
+                    assertTrue(client.cnotRows<RemoteConnection>("cnot_connections", owner).isEmpty())
+                } finally {
+                    importedDb.close()
+                    archive.delete()
+                }
             } finally {
                 first.close()
                 second.close()

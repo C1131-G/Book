@@ -105,6 +105,12 @@ internal fun TopicEditor(
             AppleTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
             error?.let { Text(it, color = Apple.colors.red) }
             ConnectionsSection(app, topic.ownerId, topic.copy(title = title).node(), nodes, connections, ::save, onOpen)
+            TrashAction("topic") {
+                if (!save()) return@TrashAction
+                app.trash.setDeleted(topic.ownerId, "topic", topic.id, true)
+                app.scheduleSync()
+                onClose()
+            }
             Spacer(Modifier.height(30.dp))
         }
     }

@@ -114,15 +114,19 @@ interface NotesDao {
 @Database(
     entities = [
         Note::class, Photo::class, Topic::class, Connection::class,
-        Book::class, Chapter::class, ReadingSession::class, BookCover::class,
+        Book::class, Chapter::class, ReadingSession::class, BookCover::class, PurgeRequest::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class CnotDatabase : RoomDatabase() {
     abstract fun notes(): NotesDao
 
     abstract fun graph(): GraphDao
+
+    abstract fun trash(): TrashDao
+
+    abstract fun backup(): BackupDao
 
     abstract fun books(): BookDao
 }

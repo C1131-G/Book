@@ -79,7 +79,11 @@ class GraphRepository(
                     if (remote.id in editing) continue
                     val local = dao.topic(owner, remote.id) ?: continue
                     if (local.dirty && local.baseUpdatedAt != remote.updatedAt) {
-                        if (local.title != remote.title || local.description != remote.description || local.groupName != remote.groupName) {
+                        if (local.title != remote.title ||
+                            local.description != remote.description ||
+                            local.groupName != remote.groupName ||
+                            local.deleted != remote.deleted
+                        ) {
                             val recovered =
                                 local.copy(
                                     id = UUID.randomUUID().toString(),

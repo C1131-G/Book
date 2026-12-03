@@ -267,6 +267,12 @@ internal fun NoteEditor(
                     Text("Photo is waiting to download.")
                 }
             }
+            TrashAction("note") {
+                save()
+                app.trash.setDeleted(note.ownerId, "note", note.id, true)
+                app.scheduleSync()
+                onClose()
+            }
             Spacer(Modifier.height(30.dp))
         }
     }

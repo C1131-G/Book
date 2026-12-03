@@ -18,9 +18,7 @@ class SyncWorker(
         val status = withTimeoutOrNull(15000) { client.auth.sessionStatus.first { it !is SessionStatus.Initializing } }
         val owner = (status as? SessionStatus.Authenticated)?.session?.user?.id ?: return Result.retry()
         return try {
-            app.notes.sync(owner)
-            app.books.sync(owner)
-            app.graph.sync(owner)
+            app.syncAll(owner)
             Result.success()
         } catch (_: Exception) {
             Result.retry()

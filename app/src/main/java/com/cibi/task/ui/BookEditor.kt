@@ -208,6 +208,12 @@ internal fun BookEditor(
             }
             ConnectionsSection(app, book.ownerId, book.copy(title = title).node(), nodes, connections, ::save, onOpen)
             error?.let { Text(it, color = Apple.colors.red) }
+            TrashAction("book") {
+                if (!save()) return@TrashAction
+                app.trash.setDeleted(book.ownerId, "book", book.id, true)
+                app.scheduleSync()
+                onClose()
+            }
             Spacer(Modifier.height(30.dp))
         }
     }

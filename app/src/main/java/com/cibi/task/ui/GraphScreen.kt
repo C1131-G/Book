@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,6 +121,14 @@ internal fun GraphScreen(
                     canvas.nativeCanvas.drawText(node.title.take(18), pos.x + 10.dp.toPx(), pos.y + 4.dp.toPx(), paint)
                 }
             }
+        }
+        Row {
+            TextButton(onClick = { scale = (scale / 1.25f).coerceAtLeast(0.4f) }) { Text("Zoom out") }
+            TextButton(onClick = { scale = (scale * 1.25f).coerceAtMost(3f) }) { Text("Zoom in") }
+            TextButton(onClick = {
+                scale = 1f
+                pan = Offset.Zero
+            }) { Text("Reset view") }
         }
         if (nodes.isEmpty()) SectionFooter("Create a note, topic, or book to start your graph.")
         SectionHeader("Open an item")

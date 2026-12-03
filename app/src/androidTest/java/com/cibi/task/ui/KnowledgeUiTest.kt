@@ -69,6 +69,8 @@ class KnowledgeUiTest {
             com.cibi.task.data
                 .GraphNode("topic", "one", "My topic")
         compose.setContent { AppleTheme { GraphScreen(listOf(node), emptyList(), {}, { selected.add(it.id) }) } }
+        compose.onNodeWithText("Zoom in").performScrollTo().performClick()
+        compose.onNodeWithText("Reset view").performClick()
         compose.onNodeWithText("My topic · Topic").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("one"), selected) }
     }

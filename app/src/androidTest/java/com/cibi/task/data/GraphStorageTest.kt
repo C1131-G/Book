@@ -36,7 +36,14 @@ class GraphStorageTest {
             legacy.execSQL("INSERT INTO photos VALUES ('photo','owner','note','image/png','owner/note/photo',1,1,0)")
             legacy.version = 1
             legacy.close()
-            val db = Room.databaseBuilder(context, CnotDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+            val db =
+                Room
+                    .databaseBuilder(
+                        context,
+                        CnotDatabase::class.java,
+                        name,
+                    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .build()
             try {
                 assertEquals("Saved", db.notes().note("owner", "note")!!.title)
                 assertEquals(1L, db.notes().note("owner", "note")!!.createdAt)

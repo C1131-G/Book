@@ -54,6 +54,7 @@ fun CnotHome(
     val chapters by app.books.chapters(owner).collectAsState(initial = emptyList())
     val sessions by app.books.sessions(owner).collectAsState(initial = emptyList())
     val covers by app.books.covers(owner).collectAsState(initial = emptyList())
+    val pendingTrash by app.trash.pending(owner).collectAsState(initial = 0)
     val pendingBooks by app.books.pending(owner).collectAsState(initial = 0)
     val nodes = notes.map { it.node() } + topics.map { it.node() } + books.map { it.node() }
     val work by remember(
@@ -66,6 +67,7 @@ fun CnotHome(
     var shelfOpen by remember { mutableStateOf(false) }
     var graphOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    var trashOpen by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf<String?>(null) }
     var selectedTag by remember { mutableStateOf<String?>(null) }
@@ -75,6 +77,17 @@ fun CnotHome(
     fun openNote(note: Note) {
         app.notes.startEditing(note.id)
         editing = note
+    }
+
+    fun openDaily(date: String) {
+        scope.launch {
+            try {
+                openNote(app.notes.daily(owner, date))
+                app.scheduleSync()
+            } catch (e: Exception) {
+                notice = e.message ?: "Could not open daily page."
+            }
+        }
     }
 
     fun openTopic(topic: Topic) {
@@ -117,8 +130,10 @@ fun CnotHome(
             (selectedGroup == null || it.groupName == selectedGroup) &&
                 (selectedTag == null || it.tags.split(',').any { tag -> tag.trim().equals(selectedTag, true) })
         }
-    val pending = notes.count { it.dirty } + photos.count { it.dirty } + pendingGraph + pendingBooks
-    if (graphOpen) {
+    val pending = notes.count { it.dirty } + photos.count { it.dirty } + pendingGraph + pendingBooks + pendingTrash
+    if (trashOpen) {
+        TrashScreen(app, owner) { trashOpen = false }
+    } else if (graphOpen) {
         GraphScreen(nodes, connections, { graphOpen = false }, ::openNode)
     } else if (searchOpen) {
         SearchScreen(notes, topics, { searchOpen = false }, ::openNode, books, chapters)
@@ -168,6 +183,10 @@ fun CnotHome(
                         )
                     }
                 }
+                SectionHeader("Data management")
+                InsetGroup { ActionCell("Trash", { trashOpen = true }) }
+                BackupSettings(app, owner)
+                DeleteAllCnotSettings(app, owner)
                 AppUpdateSection()
                 SectionHeader("Account")
                 InsetGroup { ActionCell("Sign out", onSignOut) }
@@ -178,19 +197,13 @@ fun CnotHome(
                     ActionCell("New note", { openNote(Note(UUID.randomUUID().toString(), owner, updatedAt = System.currentTimeMillis())) })
                     CellDivider()
                     ActionCell("Today's page", {
-                        scope.launch {
-                            openNote(app.notes.daily(owner, LocalDate.now().toString()))
-                            app.scheduleSync()
-                        }
+                        openDaily(LocalDate.now().toString())
                     })
                     CellDivider()
                     ActionCell("Choose a day", {
                         val today = LocalDate.now()
                         DatePickerDialog(context, { _, year, month, day ->
-                            scope.launch {
-                                openNote(app.notes.daily(owner, LocalDate.of(year, month + 1, day).toString()))
-                                app.scheduleSync()
-                            }
+                            openDaily(LocalDate.of(year, month + 1, day).toString())
                         }, today.year, today.monthValue - 1, today.dayOfMonth).show()
                     })
                 }
