@@ -40,6 +40,8 @@ class NotesRepository(
 
     fun photos(owner: String) = dao.observePhotos(owner)
 
+    fun pendingChanges(owner: String) = dao.observePending(owner)
+
     suspend fun pending(owner: String) =
         dao.pendingNotes(owner) + dao.pendingPhotos(owner) + database.graph().pendingTopics(owner) +
             database.graph().pendingConnections(owner) + database.books().pending(owner) + database.trash().pending(owner)

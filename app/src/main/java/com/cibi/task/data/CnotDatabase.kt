@@ -104,6 +104,11 @@ interface NotesDao {
         updatedAt: Long,
     )
 
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM notes WHERE ownerId = :owner AND dirty = 1) + (SELECT COUNT(*) FROM photos WHERE ownerId = :owner AND dirty = 1)",
+    )
+    fun observePending(owner: String): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM notes WHERE ownerId = :owner AND dirty = 1")
     suspend fun pendingNotes(owner: String): Int
 

@@ -49,6 +49,7 @@ fun CnotHome(
     val photos by app.notes.photos(owner).collectAsState(initial = emptyList())
     val topics by app.graph.topics(owner).collectAsState(initial = emptyList())
     val connections by app.graph.connections(owner).collectAsState(initial = emptyList())
+    val pendingNotes by app.notes.pendingChanges(owner).collectAsState(initial = 0)
     val pendingGraph by app.graph.pending(owner).collectAsState(initial = 0)
     val books by app.books.books(owner).collectAsState(initial = emptyList())
     val chapters by app.books.chapters(owner).collectAsState(initial = emptyList())
@@ -130,7 +131,7 @@ fun CnotHome(
             (selectedGroup == null || it.groupName == selectedGroup) &&
                 (selectedTag == null || it.tags.split(',').any { tag -> tag.trim().equals(selectedTag, true) })
         }
-    val pending = notes.count { it.dirty } + photos.count { it.dirty } + pendingGraph + pendingBooks + pendingTrash
+    val pending = pendingNotes + pendingGraph + pendingBooks + pendingTrash
     if (trashOpen) {
         TrashScreen(app, owner) { trashOpen = false }
     } else if (graphOpen) {

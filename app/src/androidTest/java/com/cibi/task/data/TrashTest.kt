@@ -34,11 +34,13 @@ class TrashTest {
             val topic = Topic(UUID.randomUUID().toString(), owner, "Topic", updatedAt = 1)
             try {
                 db.notes().save(note)
+                db.notes().markNoteSynced(owner, note.id, note.revision, note.updatedAt)
                 db.books().saveBook(book)
                 db.graph().saveTopic(topic)
                 trash.setDeleted(owner, "note", note.id, true)
                 trash.setDeleted(owner, "book", book.id, true)
                 trash.setDeleted(owner, "topic", topic.id, true)
+                assertEquals(1, db.notes().observePending(owner).first())
                 assertEquals(1, trash.notes(owner).first().size)
                 assertEquals(1, trash.books(owner).first().size)
                 assertTrue(trash.notes("other").first().isEmpty())
