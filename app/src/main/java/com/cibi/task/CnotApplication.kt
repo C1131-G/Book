@@ -8,6 +8,8 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.cibi.task.data.CnotDatabase
+import com.cibi.task.data.GraphRepository
+import com.cibi.task.data.MIGRATION_1_2
 import com.cibi.task.data.NotesRepository
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
@@ -26,8 +28,9 @@ class CnotApplication : Application() {
             }
         }
     }
-    val database by lazy { Room.databaseBuilder(this, CnotDatabase::class.java, "cnot.db").build() }
+    val database by lazy { Room.databaseBuilder(this, CnotDatabase::class.java, "cnot.db").addMigrations(MIGRATION_1_2).build() }
     val notes by lazy { NotesRepository(this, database, requireNotNull(client)) }
+    val graph by lazy { GraphRepository(database, requireNotNull(client)) }
 
     fun scheduleSync() {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

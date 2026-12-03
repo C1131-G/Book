@@ -109,9 +109,11 @@ interface NotesDao {
     suspend fun pendingPhotos(owner: String): Int
 }
 
-@Database(entities = [Note::class, Photo::class], version = 1, exportSchema = false)
+@Database(entities = [Note::class, Photo::class, Topic::class, Connection::class], version = 2, exportSchema = false)
 abstract class CnotDatabase : RoomDatabase() {
     abstract fun notes(): NotesDao
+
+    abstract fun graph(): GraphDao
 }
 
 @Serializable

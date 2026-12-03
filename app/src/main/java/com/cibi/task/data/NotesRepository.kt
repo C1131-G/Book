@@ -40,7 +40,9 @@ class NotesRepository(
 
     fun photos(owner: String) = dao.observePhotos(owner)
 
-    suspend fun pending(owner: String) = dao.pendingNotes(owner) + dao.pendingPhotos(owner)
+    suspend fun pending(owner: String) =
+        dao.pendingNotes(owner) + dao.pendingPhotos(owner) + database.graph().pendingTopics(owner) +
+            database.graph().pendingConnections(owner)
 
     suspend fun daily(
         owner: String,
@@ -196,7 +198,7 @@ class NotesRepository(
         }
 }
 
-private suspend inline fun <reified T> SupabaseClient.cnotRows(
+internal suspend inline fun <reified T> SupabaseClient.cnotRows(
     table: String,
     owner: String,
 ): List<T> {

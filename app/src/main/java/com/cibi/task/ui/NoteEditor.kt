@@ -47,8 +47,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.cibi.task.CnotApplication
+import com.cibi.task.data.Connection
+import com.cibi.task.data.GraphNode
 import com.cibi.task.data.Note
 import com.cibi.task.data.Photo
+import com.cibi.task.data.node
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -57,7 +60,10 @@ internal fun NoteEditor(
     app: CnotApplication,
     note: Note,
     photos: List<Photo>,
+    nodes: List<GraphNode>,
+    connections: List<Connection>,
     onClose: () -> Unit,
+    onOpen: (GraphNode) -> Unit,
 ) {
     DisposableEffect(note.id) {
         onDispose {
@@ -210,6 +216,10 @@ internal fun NoteEditor(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
+            ConnectionsSection(app, note.ownerId, note.copy(title = title).node(), nodes, connections, {
+                save()
+                true
+            }, onOpen)
             TextButton(onClick = { pickPhoto.launch("image/*") }) { Text("Add photo") }
             error?.let { Text(it, color = Apple.colors.red) }
             photos.forEach { photo ->

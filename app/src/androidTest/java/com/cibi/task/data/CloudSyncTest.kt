@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +56,11 @@ class CloudSyncTest {
                 repo.addPhoto(owner, note.id, uri)
                 val photo = repo.photos(owner).first().single()
                 repo.sync(owner)
+                val graph = GraphRepository(first, client)
+                val topic = Topic(UUID.randomUUID().toString(), owner, "Cloud topic", updatedAt = System.currentTimeMillis())
+                graph.saveTopic(topic, "Cloud topic", "A saved topic", "Ideas")
+                graph.setConnection(owner, note.node(), topic.node(), true)
+                graph.sync(owner)
                 assertEquals(0, repo.pending(owner))
                 assertFalse(first.notes().note(owner, note.id)!!.dirty)
                 assertTrueDelete(repo.photoFile(photo))
@@ -64,6 +70,22 @@ class CloudSyncTest {
                 assertEquals("Personal thought", restoredNote.body)
                 val restoredPhoto = restored.photos(owner).first().single { it.id == photo.id }
                 assertArrayEquals(bytes, restored.photoFile(restoredPhoto).readBytes())
+                val restoredGraph = GraphRepository(second, client)
+                restoredGraph.sync(owner)
+                assertEquals(
+                    "A saved topic",
+                    restoredGraph
+                        .topics(owner)
+                        .first()
+                        .single { it.id == topic.id }
+                        .description,
+                )
+                val edge = restoredGraph.connections(owner).first().single { it.other(note.node()) == topic.node().key }
+                assertEquals(note.node().key, edge.other(topic.node()))
+                restoredGraph.setConnection(owner, note.node(), topic.node(), false)
+                restoredGraph.sync(owner)
+                graph.sync(owner)
+                assertTrue(graph.connections(owner).first().none { it.other(note.node()) == topic.node().key })
             } finally {
                 first.close()
                 second.close()

@@ -246,7 +246,10 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             busy = true
             try {
-                if (app.notes.pending(user) > 0) app.notes.sync(user)
+                if (app.notes.pending(user) > 0) {
+                    app.notes.sync(user)
+                    app.graph.sync(user)
+                }
                 check(app.notes.pending(user) == 0) { "Changes are waiting to sync." }
                 requireNotNull(app.client).auth.signOut()
                 WorkManager.getInstance(this@MainActivity).cancelUniqueWork("cnot-sync")

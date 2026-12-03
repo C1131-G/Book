@@ -19,6 +19,7 @@ class SyncWorker(
         val owner = (status as? SessionStatus.Authenticated)?.session?.user?.id ?: return Result.retry()
         return try {
             app.notes.sync(owner)
+            app.graph.sync(owner)
             Result.success()
         } catch (_: Exception) {
             Result.retry()
