@@ -106,12 +106,13 @@ jobs:
         run: |
           version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           cp app/build/outputs/apk/release/app-release.apk "cnot-$version.apk"
-          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" --jq .object.sha 2>/dev/null || true)
-          if [ -z "$tag_sha" ]; then
+          if tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" --jq .object.sha 2>/dev/null); then
+            if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+              echo "Release tag already points to another commit; increment the app version."
+              exit 1
+            fi
+          else
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$version" -f "sha=$GITHUB_SHA" >/dev/null
-          elif [ "$tag_sha" != "$GITHUB_SHA" ]; then
-            echo "Release tag already points to another commit; increment the app version."
-            exit 1
           fi
           if gh release view "v$version" >/dev/null 2>&1; then
             gh release upload "v$version" "cnot-$version.apk" --clobber
