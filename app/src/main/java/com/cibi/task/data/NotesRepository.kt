@@ -143,6 +143,7 @@ class NotesRepository(
                                     dirty = true,
                                 )
                             dao.save(recovered)
+                            copyConnections(database.graph(), owner, "note", local.id, recovered.id)
                             for (photo in dao.photosForNote(owner, local.id).filter { it.dirty }) {
                                 dao.savePhoto(photo.copy(noteId = recovered.id, path = "$owner/${recovered.id}/${photo.id}"))
                             }

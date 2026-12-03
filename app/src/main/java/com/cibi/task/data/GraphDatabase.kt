@@ -54,6 +54,15 @@ interface GraphDao {
         id: String,
     ): Topic?
 
+    @Query(
+        "SELECT * FROM connections WHERE ownerId = :owner AND deleted = 0 AND ((fromType = :type AND fromId = :id) OR (toType = :type AND toId = :id))",
+    )
+    suspend fun connectionsForNode(
+        owner: String,
+        type: String,
+        id: String,
+    ): List<Connection>
+
     @Query("SELECT * FROM connections WHERE ownerId = :owner AND id = :id")
     suspend fun connection(
         owner: String,

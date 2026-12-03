@@ -86,4 +86,25 @@ class GraphStorageTest {
                 db.close()
             }
         }
+
+    @Test fun recoveredNoteKeepsItsConnections() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val db = Room.inMemoryDatabaseBuilder(context, CnotDatabase::class.java).build()
+            val client = createSupabaseClient("https://example.supabase.co", "test-key") { install(Postgrest) }
+            val repo = GraphRepository(db, client)
+            try {
+                val original = GraphNode("note", UUID.randomUUID().toString(), "Original")
+                val topic = GraphNode("topic", UUID.randomUUID().toString(), "Topic")
+                val recovered = GraphNode("note", UUID.randomUUID().toString(), "Recovered")
+                repo.setConnection("owner", original, topic, true)
+                copyConnections(db.graph(), "owner", "note", original.id, recovered.id)
+                val edges = repo.connections("owner").first()
+                assertEquals(2, edges.size)
+                assertTrue(edges.any { it.other(recovered) == topic.key && it.dirty })
+                assertTrue(edges.any { it.other(original) == topic.key })
+            } finally {
+                db.close()
+            }
+        }
 }

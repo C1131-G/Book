@@ -60,7 +60,7 @@ class GraphRepository(
     ) {
         require(first.key != second.key) { "Choose a different item." }
         val (a, b) = listOf(first, second).sortedBy { it.key }
-        val id = UUID.nameUUIDFromBytes("cnot-link:$owner:${a.key}:${b.key}".toByteArray()).toString()
+        val id = connectionId(owner, a, b)
         database.withTransaction {
             val existing = dao.connection(owner, id)
             val time = maxOf(System.currentTimeMillis(), (existing?.updatedAt ?: 0) + 1)
@@ -80,7 +80,7 @@ class GraphRepository(
                     val local = dao.topic(owner, remote.id) ?: continue
                     if (local.dirty && local.baseUpdatedAt != remote.updatedAt) {
                         if (local.title != remote.title || local.description != remote.description || local.groupName != remote.groupName) {
-                            dao.saveTopic(
+                            val recovered =
                                 local.copy(
                                     id = UUID.randomUUID().toString(),
                                     title = "Recovered: ${local.title}",
@@ -88,8 +88,9 @@ class GraphRepository(
                                     revision = 1,
                                     baseUpdatedAt = null,
                                     dirty = true,
-                                ),
-                            )
+                                )
+                            dao.saveTopic(recovered)
+                            copyConnections(dao, owner, "topic", local.id, recovered.id)
                         }
                         dao.saveTopic(remote.local())
                     }
