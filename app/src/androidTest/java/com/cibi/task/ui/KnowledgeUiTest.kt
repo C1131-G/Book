@@ -49,8 +49,8 @@ class KnowledgeUiTest {
         compose.onNodeWithText("Topic name").performTextInput("First topic")
         compose.onNodeWithText("Connect to…").performScrollTo().performClick()
         compose.onNodeWithText("First note · Note").performClick()
-        compose.waitUntil(10000) { compose.onAllNodesWithText("First note").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("First note").assertIsDisplayed()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Remove").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Remove").assertIsDisplayed()
     }
 
     @Test fun tappingGraphPointOpensItem() {
