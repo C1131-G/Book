@@ -2,7 +2,9 @@ name: Android checks and release
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
   pull_request:
+    paths-ignore: ['**.md']
   workflow_dispatch:
 concurrency:
   group: android-${{ github.ref }}
@@ -10,6 +12,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     permissions:
       contents: read
     steps:
@@ -18,21 +21,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v4
-      - name: Install SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
       - name: Check, test and build
         env:
           CNOT_SUPABASE_URL: ${{ vars.CNOT_SUPABASE_URL }}
           CNOT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.CNOT_SUPABASE_PUBLISHABLE_KEY }}
-        run: ./gradlew :app:ktlintCheck :app:lint :app:testDebugUnitTest :app:assembleDebug --no-daemon
+        run: ./gradlew :app:ktlintCheck :app:lint :app:testDebugUnitTest :app:assembleDebug --build-cache --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: cnot-debug-apk
           path: app/build/outputs/apk/debug/*.apk
   emulator:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     permissions:
       contents: read
     steps:
@@ -41,8 +42,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v4
+      - name: Warn when the cloud sync test cannot run
+        env:
+          CNOT_TEST_EMAIL: ${{ secrets.CNOT_TEST_EMAIL }}
+          CNOT_TEST_PASSWORD: ${{ secrets.CNOT_TEST_PASSWORD }}
+        run: |
+          if [ -z "$CNOT_TEST_EMAIL" ] || [ -z "$CNOT_TEST_PASSWORD" ]; then
+            echo "::warning::CloudSyncTest is skipped: set the CNOT_TEST_EMAIL and CNOT_TEST_PASSWORD secrets."
+          fi
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -60,13 +68,14 @@ jobs:
           arch: x86_64
           target: aosp_atd
           script: >-
-            ./gradlew :app:connectedDebugAndroidTest --no-daemon
+            ./gradlew :app:connectedDebugAndroidTest --build-cache --no-daemon
             -Pandroid.testInstrumentationRunnerArguments.cnot_test_email="$CNOT_TEST_EMAIL"
             -Pandroid.testInstrumentationRunnerArguments.cnot_test_password="$CNOT_TEST_PASSWORD"
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [checks, emulator]
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     permissions:
       contents: write
     steps:
