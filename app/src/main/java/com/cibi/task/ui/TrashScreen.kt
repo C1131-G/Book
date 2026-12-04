@@ -2,13 +2,8 @@
 
 package com.cibi.task.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,10 +47,8 @@ internal fun TrashScreen(
                 topics.map { TrashItem("topic", it.id, it.title, it.updatedAt) } +
                 books.map { TrashItem("book", it.id, it.title, it.updatedAt) }
         ).sortedByDescending { it.deletedAt }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
-        Spacer(Modifier.height(28.dp))
-        LargeTitle("Trash", "Items are kept for 30 days.")
-        TextButton(onClick = onBack) { Text("Back") }
+    Screen("Trash", "Items are kept for 30 days.", onBack = onBack) {
+        Spacer(Modifier.height(16.dp))
         error?.let { SectionFooter(it) }
         if (items.isEmpty()) {
             SectionFooter("Trash is empty.")
@@ -64,12 +57,7 @@ internal fun TrashScreen(
                 items.forEachIndexed { index, item ->
                     if (index > 0) CellDivider()
                     val date = Instant.ofEpochMilli(item.deletedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-                    CellRow(onClick = { selected = item }) {
-                        Column {
-                            Text(item.title)
-                            Text("${item.type} - moved $date")
-                        }
-                    }
+                    ItemRow(item.title, "${nodeTypeLabel(item.type)} · moved $date") { selected = item }
                 }
             }
         }
@@ -142,7 +130,8 @@ internal fun TrashAction(
     var confirm by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    TextButton(onClick = { confirm = true }) { Text("Move to trash") }
+    Spacer(Modifier.height(24.dp))
+    InsetGroup { ActionCell("Move to trash", { confirm = true }, destructive = true) }
     error?.let { SectionFooter(it) }
     if (confirm) {
         AlertDialog(

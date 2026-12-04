@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -114,12 +115,16 @@ internal fun NoteEditor(
                 }
             }
         }
-    ModalBottomSheet(onDismissRequest = {
+    val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    val hintColor = Apple.colors.tertiaryLabel.toArgb()
+
+    fun finish() {
         scope.launch {
             save()
             onClose()
         }
-    }) {
+    }
+    ModalBottomSheet(onDismissRequest = { finish() }, containerColor = Apple.colors.groupedBackground) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -127,103 +132,109 @@ internal fun NoteEditor(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Apple.gutter),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (note.dailyDate != null) "Daily page" else "Note", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = {
-                    scope.launch {
-                        save()
-                        onClose()
-                    }
-                }) { Text("Done") }
+            SheetTitle(if (note.dailyDate != null) "Daily page" else "Note") { finish() }
+            Spacer(Modifier.height(12.dp))
+            FieldGroup {
+                AppleTextField(title, { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             }
-            AppleTextField(title, { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton(onClick = { editText?.let { applySpan(it, StyleSpan(Typeface.BOLD)) } }) { Text("Bold") }
-                TextButton(onClick = {
-                    editText?.let {
-                        applySpan(it, RelativeSizeSpan(1.4f))
-                        applySpan(it, StyleSpan(Typeface.BOLD))
+            Spacer(Modifier.height(12.dp))
+            InsetGroup {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    TextButton(onClick = { editText?.let { applySpan(it, StyleSpan(Typeface.BOLD)) } }) { Text("Bold") }
+                    TextButton(onClick = {
+                        editText?.let {
+                            applySpan(it, RelativeSizeSpan(1.4f))
+                            applySpan(it, StyleSpan(Typeface.BOLD))
+                        }
+                    }) { Text("Heading") }
+                    TextButton(
+                        onClick = { editText?.text?.insert(editText?.selectionStart?.coerceAtLeast(0) ?: 0, "\n• ") },
+                    ) { Text("List") }
+                    TextButton(onClick = {
+                        val field = editText
+                        if (field == null || field.selectionStart == field.selectionEnd) {
+                            error = "Select some text before adding a link."
+                        } else {
+                            error = null
+                            linkDialog = true
+                        }
+                    }) { Text("Link") }
+                }
+                CellDivider()
+                AndroidView(factory = { viewContext ->
+                    EditText(viewContext).apply {
+                        minLines = 8
+                        gravity = android.view.Gravity.TOP
+                        hint = "Write anything…"
+                        background = null
+                        setTextColor(textColor)
+                        setHintTextColor(hintColor)
+                        setText(decodeNoteText(note.body))
+                        addTextChangedListener(
+                            object : TextWatcher {
+                                override fun beforeTextChanged(
+                                    s: CharSequence?,
+                                    start: Int,
+                                    count: Int,
+                                    after: Int,
+                                ) {}
+
+                                override fun onTextChanged(
+                                    s: CharSequence?,
+                                    start: Int,
+                                    before: Int,
+                                    count: Int,
+                                ) {}
+
+                                override fun afterTextChanged(s: Editable?) {
+                                    if (s != null) body = encodeNoteText(s)
+                                }
+                            },
+                        )
+                        editText = this
                     }
-                }) { Text("Heading") }
-                TextButton(onClick = { editText?.text?.insert(editText?.selectionStart?.coerceAtLeast(0) ?: 0, "\n• ") }) { Text("List") }
+                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+                CellDivider()
                 TextButton(onClick = {
-                    val field = editText
-                    if (field == null || field.selectionStart == field.selectionEnd) {
-                        error = "Select some text before adding a link."
+                    val edit = editText
+                    val at = edit?.selectionStart?.coerceAtLeast(0) ?: 0
+                    val url =
+                        edit
+                            ?.text
+                            ?.getSpans(at, at, URLSpan::class.java)
+                            ?.firstOrNull()
+                            ?.url
+                    if (url == null) {
+                        error = "Place the cursor in a link first."
                     } else {
-                        error = null
-                        linkDialog = true
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        } catch (
+                            _: Exception,
+                        ) {
+                            error = "Couldn't open that link."
+                        }
                     }
-                }) { Text("Link") }
+                }) { Text("Open selected link") }
             }
-            Text("Select text to apply formatting.", style = MaterialTheme.typography.bodySmall, color = Apple.colors.secondaryLabel)
-            AndroidView(factory = { viewContext ->
-                EditText(viewContext).apply {
-                    minLines = 8
-                    gravity = android.view.Gravity.TOP
-                    hint = "Write anything…"
-                    setText(decodeNoteText(note.body))
-                    addTextChangedListener(
-                        object : TextWatcher {
-                            override fun beforeTextChanged(
-                                s: CharSequence?,
-                                start: Int,
-                                count: Int,
-                                after: Int,
-                            ) {}
-
-                            override fun onTextChanged(
-                                s: CharSequence?,
-                                start: Int,
-                                before: Int,
-                                count: Int,
-                            ) {}
-
-                            override fun afterTextChanged(s: Editable?) {
-                                if (s != null) body = encodeNoteText(s)
-                            }
-                        },
-                    )
-                    editText = this
-                }
-            }, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = {
-                val edit = editText
-                val at = edit?.selectionStart?.coerceAtLeast(0) ?: 0
-                val url =
-                    edit
-                        ?.text
-                        ?.getSpans(at, at, URLSpan::class.java)
-                        ?.firstOrNull()
-                        ?.url
-                if (url == null) {
-                    error = "Place the cursor in a link first."
-                } else {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    } catch (
-                        _: Exception,
-                    ) {
-                        error = "Couldn't open that link."
-                    }
-                }
-            }) { Text("Open selected link") }
+            SectionFooter("Select text to apply formatting.")
             Spacer(Modifier.height(12.dp))
-            AppleTextField(
-                group,
-                { group = it },
-                label = { Text("Group (optional)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-            Spacer(Modifier.height(12.dp))
-            AppleTextField(
-                tags,
-                { tags = it },
-                label = { Text("Tags, separated by commas") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
+            FieldGroup {
+                AppleTextField(
+                    group,
+                    { group = it },
+                    label = { Text("Group (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                AppleTextField(
+                    tags,
+                    { tags = it },
+                    label = { Text("Tags, separated by commas") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+            }
             note.dailyDate?.let { date ->
                 DailyActivitySection(
                     date,
@@ -250,7 +261,8 @@ internal fun NoteEditor(
                 save()
                 true
             }, onOpen)
-            TextButton(onClick = { pickPhoto.launch("image/*") }) { Text("Add photo") }
+            SectionHeader("Photos")
+            InsetGroup { ActionCell("Add photo", { pickPhoto.launch("image/*") }) }
             error?.let { Text(it, color = Apple.colors.red) }
             photos.forEach { photo ->
                 val file = app.notes.photoFile(photo)

@@ -4,7 +4,6 @@
 package com.cibi.task.ui
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -80,7 +77,7 @@ internal fun TopicEditor(
             }
         }
     }
-    ModalBottomSheet(onDismissRequest = { finish() }) {
+    ModalBottomSheet(onDismissRequest = { finish() }, containerColor = Apple.colors.groupedBackground) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -88,22 +85,20 @@ internal fun TopicEditor(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Apple.gutter),
         ) {
-            Row(Modifier.fillMaxWidth()) {
-                Text("Topic", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { finish() }) { Text("Done") }
+            SheetTitle("Topic") { finish() }
+            Spacer(Modifier.height(12.dp))
+            FieldGroup {
+                AppleTextField(title, { title = it }, label = { Text("Topic name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                AppleTextField(
+                    group,
+                    { group = it },
+                    label = { Text("Group (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppleTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
             }
-            AppleTextField(title, { title = it }, label = { Text("Topic name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(12.dp))
-            AppleTextField(
-                group,
-                { group = it },
-                label = { Text("Group (optional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            AppleTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
-            error?.let { Text(it, color = Apple.colors.red) }
+            error?.let { SectionFooter(it, color = Apple.colors.red) }
             ConnectionsSection(app, topic.ownerId, topic.copy(title = title).node(), nodes, connections, ::save, onOpen)
             TrashAction("topic") {
                 if (!save()) return@TrashAction
