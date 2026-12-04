@@ -37,16 +37,12 @@ class MainActivity : FragmentActivity() {
     private var locked by mutableStateOf(false)
     private var signingIn = false
     private var requestedUnlock = false
+    private var unlockRetryAvailable by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var message by mutableStateOf<String?>(null)
     private val credential =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == Activity.RESULT_OK) {
-                unlockSuccess()
-            } else {
-                requestedUnlock = false
-                message = "Unlock to continue."
-            }
+            if (it.resultCode == Activity.RESULT_OK) unlockSuccess() else unlockRetryAvailable = true
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,9 +129,9 @@ class MainActivity : FragmentActivity() {
                         locked ->
                             CenterMessage(
                                 "Welcome back",
-                                message ?: "Unlock to open Cnot.",
-                                action = "Unlock",
-                                onAction = ::unlock,
+                                message ?: "Unlock to continue with your notes.",
+                                action = if (unlockRetryAvailable) "Try again" else null,
+                                onAction = if (unlockRetryAvailable) ::unlock else null,
                             )
                         else -> CnotHome(app, requireNotNull(owner), ::signOut, message)
                     }
@@ -148,6 +144,7 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         val background = prefs.getLong("background-at", 0L)
         if (owner != null &&
+            !locked &&
             background > 0 &&
             System.currentTimeMillis() - background >= 300_000
         ) {
@@ -178,6 +175,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun unlock() {
+        unlockRetryAvailable = false
         val allowed =
             if (Build.VERSION.SDK_INT >=
                 30
@@ -198,8 +196,7 @@ class MainActivity : FragmentActivity() {
                             errorCode: Int,
                             errString: CharSequence,
                         ) {
-                            requestedUnlock = false
-                            if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) useCredential() else message = "Unlock to continue."
+                            if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) useCredential() else unlockRetryAvailable = true
                         }
                     },
                 )
@@ -221,8 +218,8 @@ class MainActivity : FragmentActivity() {
         if (intent ==
             null
         ) {
-            requestedUnlock = false
             message = "Set a screen lock on your phone to unlock Cnot."
+            unlockRetryAvailable = true
         } else {
             credential.launch(intent)
         }

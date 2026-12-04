@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Crou mark for in-app use (sign-in screen), drawn on the gradient tile. -->
+<!-- The Cnot mark for in-app use (sign-in screen), drawn on the gradient tile. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"
@@ -11,6 +11,12 @@
         android:strokeLineCap="round"
         android:strokeWidth="6"
         android:pathData="M33.97,35.44 A15,15 0 1,1 33.97,12.56" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.1"
+        android:pathData="M18.55,19.23 H29.45 M18.55,24 H29.45 M18.55,28.77 H24" />
     <path
         android:fillColor="#FFFF9F0A"
         android:pathData="M39,24m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
