@@ -2,17 +2,10 @@
 
 package com.cibi.task.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +24,6 @@ import com.cibi.task.data.node
 internal fun SearchScreen(
     notes: List<Note>,
     topics: List<Topic>,
-    onBack: () -> Unit,
     onOpen: (GraphNode) -> Unit,
     books: List<Book> = emptyList(),
     chapters: List<Chapter> = emptyList(),
@@ -80,18 +72,27 @@ internal fun SearchScreen(
                     )
             }.map { it.node() }
     val results = (noteResults + topicResults + bookResults).sortedBy { it.title.lowercase() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
-        Spacer(Modifier.height(28.dp))
-        LargeTitle("Search", "Find a note, topic, or book.")
-        Spacer(Modifier.height(18.dp))
-        AppleTextField(query, { query = it }, label = { Text("Search your notes") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        AppleTextField(group, { group = it }, label = { Text("Filter by group") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row {
-            listOf("All", "Notes", "Topics", "Books").forEach { option ->
-                TextButton(onClick = { type = option }) { Text(if (type == option) "$option ✓" else option) }
-            }
+    val types = listOf("All", "Notes", "Topics", "Books")
+    Screen("Search", "Find a note, topic, or book.") {
+        Spacer(Modifier.height(16.dp))
+        FieldGroup {
+            AppleTextField(
+                query,
+                { query = it },
+                label = { Text("Search your notes") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AppleTextField(
+                group,
+                { group = it },
+                label = { Text("Filter by group") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
+        Spacer(Modifier.height(12.dp))
+        SegmentedControl(types, types.indexOf(type), { type = types[it] })
         SectionHeader("Results")
         if (results.isEmpty()) {
             SectionFooter("No results. Try another search or group.")
@@ -99,12 +100,9 @@ internal fun SearchScreen(
             InsetGroup {
                 results.forEachIndexed { index, node ->
                     if (index > 0) CellDivider()
-                    CellRow(onClick = { onOpen(node) }) { Text("${node.title} · ${nodeTypeLabel(node.type)}") }
+                    ItemRow(node.title, nodeTypeLabel(node.type)) { onOpen(node) }
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        TextButton(onClick = onBack) { Text("Back") }
-        Spacer(Modifier.height(24.dp))
     }
 }

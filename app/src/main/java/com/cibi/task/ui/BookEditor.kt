@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -118,7 +117,9 @@ internal fun BookEditor(
                 }
             }
         }
-    ModalBottomSheet(onDismissRequest = { finish() }) {
+    val ownerships = listOf("owned" to "Owned", "want_to_buy" to "Want to buy", "other" to "Other")
+    val statuses = listOf("unread" to "Unread", "reading" to "Reading", "finished" to "Finished", "paused" to "Paused")
+    ModalBottomSheet(onDismissRequest = { finish() }, containerColor = Apple.colors.groupedBackground) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -126,51 +127,53 @@ internal fun BookEditor(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Apple.gutter),
         ) {
-            Row(Modifier.fillMaxWidth()) {
-                Text("Book", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { finish() }) { Text("Done") }
+            SheetTitle("Book") { finish() }
+            Spacer(Modifier.height(12.dp))
+            FieldGroup {
+                AppleTextField(title, { title = it }, label = { Text("Book title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                AppleTextField(author, { author = it }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                AppleTextField(
+                    description,
+                    { description = it },
+                    label = { Text("Details (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            AppleTextField(title, { title = it }, label = { Text("Book title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(10.dp))
-            AppleTextField(author, { author = it }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(10.dp))
-            AppleTextField(description, { description = it }, label = { Text("Details (optional)") }, modifier = Modifier.fillMaxWidth())
             SectionHeader("Ownership")
-            Row {
-                listOf("owned" to "Owned", "want_to_buy" to "Want to buy", "other" to "Other").forEach { (value, label) ->
-                    TextButton(onClick = { ownership = value }) { Text(if (ownership == value) "$label ✓" else label) }
-                }
-            }
+            SegmentedControl(
+                ownerships.map { it.second },
+                ownerships.indexOfFirst { it.first == ownership }.takeIf { it >= 0 },
+                { ownership = ownerships[it].first },
+            )
             SectionHeader("Reading status")
-            Row {
-                listOf("unread" to "Unread", "reading" to "Reading").forEach { (value, label) ->
-                    TextButton(onClick = { status = value }) { Text(if (status == value) "$label ✓" else label) }
-                }
-            }
-            Row {
-                listOf("finished" to "Finished", "paused" to "Paused").forEach { (value, label) ->
-                    TextButton(onClick = { status = value }) { Text(if (status == value) "$label ✓" else label) }
-                }
-            }
+            SegmentedControl(
+                statuses.map { it.second },
+                statuses.indexOfFirst { it.first == status }.takeIf { it >= 0 },
+                { status = statuses[it].first },
+            )
             SectionHeader("Cover")
-            covers.firstOrNull()?.let { cover -> BookCoverImage(app, cover) }
-            TextButton(onClick = { picker.launch("image/*") }) { Text(if (covers.isEmpty()) "Add cover" else "Change cover") }
-            SectionHeader("Review")
-            Row {
-                (1..5).forEach { star ->
-                    TextButton(onClick = {
-                        rating =
-                            if (rating ==
-                                star
-                            ) {
-                                null
-                            } else {
-                                star
-                            }
-                    }) { Text(if ((rating ?: 0) >= star) "★" else "☆") }
-                }
+            InsetGroup {
+                covers.firstOrNull()?.let { cover -> BookCoverImage(app, cover) }
+                ActionCell(if (covers.isEmpty()) "Add cover" else "Change cover", { picker.launch("image/*") })
             }
-            AppleTextField(review, { review = it }, label = { Text("Book review (optional)") }, modifier = Modifier.fillMaxWidth())
+            SectionHeader("Review")
+            FieldGroup {
+                Row {
+                    (1..5).forEach { star ->
+                        TextButton(onClick = {
+                            rating =
+                                if (rating ==
+                                    star
+                                ) {
+                                    null
+                                } else {
+                                    star
+                                }
+                        }) { Text(if ((rating ?: 0) >= star) "★" else "☆") }
+                    }
+                }
+                AppleTextField(review, { review = it }, label = { Text("Book review (optional)") }, modifier = Modifier.fillMaxWidth())
+            }
             SectionHeader("Chapters")
             InsetGroup {
                 chapters.sortedBy { it.position }.forEach { chapter ->

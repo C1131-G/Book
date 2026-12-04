@@ -7,15 +7,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,9 +61,7 @@ internal fun GraphScreen(
     val secondary = Apple.colors.secondaryLabel
     val background = Apple.colors.cell
     val separator = Apple.colors.separator
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
-        Spacer(Modifier.height(28.dp))
-        LargeTitle("Your graph", "See how your ideas connect.")
+    Screen("Your graph", "See how your ideas connect.", onBack = onBack) {
         SectionFooter("Pinch to zoom, drag to move, and tap a point to open it. The list below is also available.")
         Spacer(Modifier.height(12.dp))
         Canvas(
@@ -140,7 +133,5 @@ internal fun GraphScreen(
                 }
             }
         }
-        TextButton(onClick = onBack) { Text("Back") }
-        Spacer(Modifier.height(24.dp))
     }
 }

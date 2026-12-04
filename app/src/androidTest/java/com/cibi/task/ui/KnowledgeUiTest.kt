@@ -1,5 +1,6 @@
 package com.cibi.task.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
@@ -27,25 +29,25 @@ class KnowledgeUiTest {
         val app = ApplicationProvider.getApplicationContext<CnotApplication>()
         val owner = UUID.randomUUID().toString()
         compose.setContent { AppleTheme { CnotHome(app, owner, {}, null) } }
-        compose.onNodeWithText("New topic").performClick()
+        compose.onNodeWithText("New topic").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("Topic name").performTextInput("Dream ideas")
         compose.onNodeWithText("Description").performTextInput("night images")
         compose.onNodeWithText("Done").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Dream ideas").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Search").performScrollTo().performClick()
+        compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Search your notes").performTextInput("night images")
-        compose.onNodeWithText("Dream ideas · Topic").assertIsDisplayed()
+        compose.onNodeWithText("Dream ideas").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun connectsTopicToExistingNote() {
         val app = ApplicationProvider.getApplicationContext<CnotApplication>()
         val owner = UUID.randomUUID().toString()
         compose.setContent { AppleTheme { CnotHome(app, owner, {}, null) } }
-        compose.onNodeWithText("New note").performClick()
+        compose.onNodeWithContentDescription("New note").performClick()
         compose.onNodeWithText("Title").performTextInput("First note")
         compose.onNodeWithText("Done").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("First note").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("New topic").performScrollTo().performClick()
+        compose.onNodeWithText("New topic").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("Topic name").performTextInput("First topic")
         compose.onNodeWithText("Connect to…").performScrollTo().performClick()
         compose.onNodeWithText("First note · Note").performClick()

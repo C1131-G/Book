@@ -1,17 +1,13 @@
 @file:Suppress("ktlint:standard:function-naming")
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.cibi.task.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +20,6 @@ import com.cibi.task.data.Book
 @Composable
 internal fun BookshelfScreen(
     books: List<Book>,
-    onBack: () -> Unit,
     onNew: () -> Unit,
     onOpen: (Book) -> Unit,
 ) {
@@ -39,63 +34,24 @@ internal fun BookshelfScreen(
                 else -> true
             }
         }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
-        Spacer(Modifier.height(28.dp))
-        LargeTitle("Bookshelf", "The books you have, want, and read.")
-        SectionHeader("Your books")
-        InsetGroup { ActionCell("Add book", onNew) }
-        Row {
-            listOf("All", "Owned", "Want to buy").forEach { option ->
-                TextButton(onClick = { shelf = option }) {
-                    Text(
-                        if (shelf ==
-                            option
-                        ) {
-                            "$option ✓"
-                        } else {
-                            option
-                        },
-                    )
-                }
-            }
-        }
-        Row {
-            listOf("Reading", "Finished").forEach { option ->
-                TextButton(onClick = { shelf = option }) {
-                    Text(
-                        if (shelf ==
-                            option
-                        ) {
-                            "$option ✓"
-                        } else {
-                            option
-                        },
-                    )
-                }
-            }
-        }
-        if (shown.isEmpty()) {
-            SectionFooter("No books on this shelf yet.")
-        } else {
-            InsetGroup {
-                shown.forEachIndexed { index, book ->
-                    if (index > 0) CellDivider()
-                    CellRow(onClick = { onOpen(book) }) {
-                        Column {
-                            Text(book.title)
-                            Text(
-                                listOf(
-                                    book.author,
-                                    book.status.replaceFirstChar { it.uppercase() },
-                                ).filter { it.isNotBlank() }.joinToString(" · "),
-                            )
-                        }
-                    }
-                }
-            }
-        }
+    Screen("Bookshelf", "The books you have, want, and read.", onAdd = onNew, addDescription = "Add book") {
         Spacer(Modifier.height(12.dp))
-        TextButton(onClick = onBack) { Text("Back") }
-        Spacer(Modifier.height(24.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf("All", "Owned", "Want to buy", "Reading", "Finished").forEach { option ->
+                ChoicePill(option, shelf == option, { shelf = option })
+            }
+        }
+        SectionHeader("Your books", trailing = "${shown.size}")
+        InsetGroup {
+            shown.forEach { book ->
+                ItemRow(
+                    book.title,
+                    listOf(book.author, book.status.replaceFirstChar { it.uppercase() }).filter { it.isNotBlank() }.joinToString(" · "),
+                ) { onOpen(book) }
+                CellDivider()
+            }
+            ActionCell("Add book", onNew)
+        }
+        if (shown.isEmpty()) SectionFooter("No books on this shelf yet.")
     }
 }
