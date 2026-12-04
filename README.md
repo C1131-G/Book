@@ -32,4 +32,6 @@ Install JDK 17 and Android SDK Platform 36 and Build Tools 35.0.0. Set `ANDROID_
 ./gradlew :app:ktlintCheck :app:lint :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
+Enable the pre-push Kotlin format check once per clone with `git config core.hooksPath .githooks`.
+
 GitHub Actions runs checks and Android emulator storage tests. A successful push to `main` builds and verifies a signed APK, uploads it as `cnot-signed-release-apk`, and publishes a versioned GitHub release. Settings checks for newer releases. Increment both `versionCode` and `versionName` before a later release. The signing key is stored at `C:\Users\Administrator\.cnot-signing\cnot-release.jks`; the password is in `password.dpapi` alongside it, protected by this Windows account. Back up the key and password securely; losing the key prevents future updates from installing over the existing app. GitHub stores signing material as encrypted repository secrets.
