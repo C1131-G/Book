@@ -10,25 +10,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import com.cibi.task.ui.AppleTheme
+import com.cibi.task.ui.CenterMessage
 import com.cibi.task.ui.CnotHome
 import com.cibi.task.ui.LoginScreen
 import io.github.jan.supabase.auth.auth
@@ -110,11 +103,11 @@ class MainActivity : FragmentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     when {
                         client == null ->
-                            Text(
-                                "Set the Cnot Supabase project and publishable key to sign in.",
-                                modifier = Modifier.padding(24.dp),
+                            CenterMessage(
+                                "Cnot needs a Supabase project",
+                                "Set the project URL and publishable key in the build environment.",
                             )
-                        loading -> CircularProgressIndicator(Modifier.padding(24.dp))
+                        loading -> CenterMessage("Opening Cnot", "Loading your saved session…", progress = true)
                         owner == null ->
                             LoginScreen(busy, message) { email, password ->
                                 lifecycleScope.launch {
@@ -138,11 +131,12 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                         locked ->
-                            Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center) {
-                                Text("Welcome back", style = MaterialTheme.typography.headlineMedium)
-                                Text(message ?: "Unlock to open Cnot.")
-                                TextButton(onClick = { unlock() }) { Text("Unlock") }
-                            }
+                            CenterMessage(
+                                "Welcome back",
+                                message ?: "Unlock to open Cnot.",
+                                action = "Unlock",
+                                onAction = ::unlock,
+                            )
                         else -> CnotHome(app, requireNotNull(owner), ::signOut, message)
                     }
                 }

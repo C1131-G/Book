@@ -2,11 +2,14 @@
 
 package com.cibi.task.ui
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cibi.task.BuildConfig
@@ -22,13 +25,30 @@ internal fun SettingsScreen(
     onTrash: () -> Unit,
     onSignOut: () -> Unit,
 ) {
+    var result by remember { mutableStateOf<String?>(null) }
     Screen("Settings", "Your space, your records.") {
-        message?.let { SectionFooter(it) }
-        SectionHeader("Your data")
+        (result ?: message)?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Apple.colors.secondaryLabel,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        SectionHeader("Your data", trailing = status)
         InsetGroup {
-            CellRow { Text(status, style = MaterialTheme.typography.bodyMedium) }
+            CellRow {
+                Text("Your notes, books, and topics sync to your account automatically.", style = MaterialTheme.typography.bodyMedium)
+            }
             CellDivider()
-            ActionCell("Sync now", onSync)
+            ActionCell("Sync now", {
+                result = null
+                onSync()
+            })
+            CellDivider()
+            BackupRows(app, owner) { result = it }
+            CellDivider()
+            ActionCell("Trash", onTrash)
             CellDivider()
             CellRow {
                 Text("Cloud", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -42,13 +62,17 @@ internal fun SettingsScreen(
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
-        InsetGroup { ActionCell("Trash", onTrash) }
-        BackupSettings(app, owner)
+        SectionFooter(
+            "Export saves your notes, books, topics, and images as a private ZIP file. Import adds a file's items to this " +
+                "account as copies, so nothing already here is replaced.",
+        )
         AppUpdateSection()
-        DeleteAllCnotSettings(app, owner)
         SectionHeader("Account")
-        InsetGroup { ActionCell("Sign out", onSignOut) }
-        SectionFooter("Cnot uses your existing account and keeps its own notes and photos.")
+        InsetGroup {
+            ActionCell("Sign out", onSignOut)
+            CellDivider()
+            DeleteAllRow(app, owner) { result = it }
+        }
+        SectionFooter("Deletes your records from this phone and Supabase. Your sign-in account stays available.")
     }
 }

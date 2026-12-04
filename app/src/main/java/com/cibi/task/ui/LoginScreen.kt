@@ -30,9 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -47,10 +44,8 @@ private fun AppMark(size: Dp) {
         modifier =
             Modifier
                 .size(size)
-                .shadow(8.dp, RoundedCornerShape(size * 0.225f), ambientColor = MaterialTheme.colorScheme.primary)
                 .clip(RoundedCornerShape(size * 0.225f))
-                // Same indigo-to-violet as the launcher icon.
-                .background(Brush.linearGradient(listOf(Color(0xFF5E5CE6), Color(0xFF8E44D9)))),
+                .background(MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -62,7 +57,7 @@ private fun AppMark(size: Dp) {
 }
 
 @Composable
-private fun CenterMessage(
+fun CenterMessage(
     title: String,
     detail: String,
     progress: Boolean = false,

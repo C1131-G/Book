@@ -66,17 +66,21 @@ internal fun Screen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter)) {
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.primary)
+        if (onBack == null && onAdd == null) {
+            Spacer(Modifier.height(28.dp))
+        } else {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
-            }
-            Spacer(Modifier.weight(1f))
-            if (onAdd != null) {
-                IconButton(onClick = onAdd) {
-                    Icon(Icons.Rounded.Add, contentDescription = addDescription, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.weight(1f))
+                if (onAdd != null) {
+                    IconButton(onClick = onAdd) {
+                        Icon(Icons.Rounded.Add, contentDescription = addDescription, tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

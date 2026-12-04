@@ -4,7 +4,11 @@ package com.cibi.task.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -13,17 +17,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.cibi.task.CnotApplication
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-internal fun BackupSettings(
+internal fun BackupRows(
     app: CnotApplication,
     owner: String,
+    onStatus: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val export =
@@ -31,13 +38,14 @@ internal fun BackupSettings(
             if (uri != null) {
                 scope.launch {
                     busy = true
-                    status =
+                    onStatus(
                         try {
                             app.backup.export(owner, uri)
                             "Backup exported."
                         } catch (e: Exception) {
                             e.message ?: "Backup failed."
-                        }
+                        },
+                    )
                     busy = false
                 }
             }
@@ -47,25 +55,22 @@ internal fun BackupSettings(
             if (uri != null) {
                 scope.launch {
                     busy = true
-                    status =
+                    onStatus(
                         try {
                             val count = app.backup.import(owner, uri)
                             app.scheduleSync()
                             "Imported $count notes, topics and books. Sync is queued."
                         } catch (e: Exception) {
                             e.message ?: "Could not import this backup."
-                        }
+                        },
+                    )
                     busy = false
                 }
             }
         }
-    SectionHeader("Backup")
-    InsetGroup {
-        ActionCell("Export backup", { if (!busy) export.launch("Cnot-${LocalDate.now()}.zip") })
-        CellDivider()
-        ActionCell("Import backup", { if (!busy) confirm = true })
-    }
-    SectionFooter(status ?: "Backups include notes, books, connections and images. Keep your backup file private.")
+    ActionCell("Export all data", { export.launch("Cnot-${LocalDate.now()}.zip") }, enabled = !busy)
+    CellDivider()
+    ActionCell("Import data", { confirm = true }, enabled = !busy)
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
@@ -87,44 +92,60 @@ internal fun BackupSettings(
 }
 
 @Composable
-internal fun DeleteAllCnotSettings(
+internal fun DeleteAllRow(
     app: CnotApplication,
     owner: String,
+    onStatus: (String) -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<String?>(null) }
+    var confirmation by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    SectionHeader("Delete Cnot data")
-    InsetGroup { ActionCell("Delete all Cnot data", { if (!busy) confirm = true }) }
-    status?.let { SectionFooter(it) }
+    ActionCell("Delete all Cnot data", { confirm = true }, enabled = !busy, destructive = true)
     if (confirm) {
+        val canDelete = confirmation == "DELETE"
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Delete all Cnot data?") },
+            title = { Text("Delete all Cnot data?", style = MaterialTheme.typography.titleMedium) },
             text = {
-                Text(
-                    "This permanently removes your Cnot notes, books, topics, connections and images from this phone and the cloud. Your account and other apps are unaffected. Export a backup first if you want a copy. Internet is needed to start.",
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "This removes your notes, books, topics, connections, and images from this phone and the cloud. " +
+                            "Export first if you want a copy. Type DELETE to confirm.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    AppleTextField(
+                        value = confirmation,
+                        onValueChange = { confirmation = it },
+                        label = { Text("Type DELETE") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    scope.launch {
-                        busy = true
-                        status =
-                            try {
-                                app.deleteAllCnotData(owner)
-                                app.scheduleSync()
-                                "Deletion queued. Keep Cnot signed in until sync completes."
-                            } catch (e: Exception) {
-                                e.message ?: "Could not start deletion. Connect and try again."
-                            }
-                        busy = false
-                    }
-                }) { Text("Delete all Cnot data") }
+                TextButton(
+                    onClick = {
+                        confirm = false
+                        confirmation = ""
+                        scope.launch {
+                            busy = true
+                            onStatus(
+                                try {
+                                    app.deleteAllCnotData(owner)
+                                    app.scheduleSync()
+                                    "Deletion queued. Keep Cnot signed in until sync completes."
+                                } catch (e: Exception) {
+                                    e.message ?: "Could not start deletion. Connect and try again."
+                                },
+                            )
+                            busy = false
+                        }
+                    },
+                    enabled = canDelete,
+                ) { Text("Delete data", color = if (canDelete) Apple.colors.red else Apple.colors.tertiaryLabel) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel", fontWeight = FontWeight.Normal) } },
         )
     }
 }
