@@ -329,7 +329,7 @@ private fun applySpan(
     }
 }
 
-private fun decodeThumbnail(path: String): android.graphics.Bitmap? {
+internal fun decodeThumbnail(path: String): android.graphics.Bitmap? {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, options)
     var sample = 1

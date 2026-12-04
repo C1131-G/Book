@@ -3,7 +3,6 @@
 
 package com.cibi.task.ui
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -250,18 +249,7 @@ private fun BookCoverImage(
     cover: BookCover,
 ) {
     val file = app.books.coverFile(cover)
-    val bitmap =
-        remember(cover.id, file.exists()) {
-            if (!file.exists()) {
-                null
-            } else {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(file.absolutePath, bounds)
-                var sample = 1
-                while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
-                BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
-            }
-        }
+    val bitmap = remember(cover.id, file.exists()) { if (file.exists()) decodeThumbnail(file.absolutePath) else null }
     if (bitmap ==
         null
     ) {

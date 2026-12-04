@@ -335,7 +335,7 @@ fun ActionCell(
 
 /** Press feedback that starts on touch-down and springs back, never waiting for release. */
 @Composable
-private fun pressScale(interaction: MutableInteractionSource): Float {
+internal fun pressScale(interaction: MutableInteractionSource): Float {
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, Apple.settle(), label = "press")
     return scale

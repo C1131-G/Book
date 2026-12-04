@@ -169,7 +169,7 @@ fun CnotHome(
                                     ::openTopic,
                                 ) { graphOpen = true }
                             SEARCH -> SearchScreen(notes, topics, ::openNode, books, chapters)
-                            BOOKS -> BookshelfScreen(books, newBook) { openBook(it) }
+                            BOOKS -> BookshelfScreen(books, chapters, covers, app.books::coverFile, newBook) { openBook(it) }
                             else ->
                                 SettingsScreen(
                                     app,
