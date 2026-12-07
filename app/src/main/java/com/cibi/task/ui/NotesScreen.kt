@@ -51,9 +51,9 @@ import com.cibi.task.data.Note
 import com.cibi.task.data.Topic
 import java.time.DayOfWeek
 import java.time.Instant
-import java.time.ZoneId
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
@@ -204,8 +204,21 @@ private fun NoteRow(
     note: Note,
     onClick: () -> Unit,
 ) {
-    val preview = remember(note.body) { decodeNoteText(note.body).toString().replace(Regex("\\s+"), " ").trim().take(240) }
-    val edited = remember(note.updatedAt) { Instant.ofEpochMilli(note.updatedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM")) }
+    val preview =
+        remember(note.body) {
+            decodeNoteText(note.body)
+                .toString()
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .take(240)
+        }
+    val edited =
+        remember(note.updatedAt) {
+            Instant
+                .ofEpochMilli(note.updatedAt)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("d MMM"))
+        }
     CellRow(onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(

@@ -158,155 +158,155 @@ internal fun NoteEditor(
                     )
                     CellDivider()
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    TextButton(onClick = { editText?.let { applySpan(it, StyleSpan(Typeface.BOLD)) } }) { Text("Bold") }
-                    TextButton(onClick = {
-                        editText?.let {
-                            applySpan(it, RelativeSizeSpan(1.4f))
-                            applySpan(it, StyleSpan(Typeface.BOLD))
+                        TextButton(onClick = { editText?.let { applySpan(it, StyleSpan(Typeface.BOLD)) } }) { Text("Bold") }
+                        TextButton(onClick = {
+                            editText?.let {
+                                applySpan(it, RelativeSizeSpan(1.4f))
+                                applySpan(it, StyleSpan(Typeface.BOLD))
+                            }
+                        }) { Text("Heading") }
+                        TextButton(
+                            onClick = { editText?.text?.insert(editText?.selectionStart?.coerceAtLeast(0) ?: 0, "\n• ") },
+                        ) { Text("List") }
+                        TextButton(onClick = {
+                            val field = editText
+                            if (field == null || field.selectionStart == field.selectionEnd) {
+                                error = "Select some text before adding a link."
+                            } else {
+                                error = null
+                                linkDialog = true
+                            }
+                        }) { Text("Link") }
+                    }
+                    CellDivider()
+                    AndroidView(factory = { viewContext ->
+                        EditText(viewContext).apply {
+                            minLines = 14
+                            textSize = 17f
+                            setLineSpacing(0f, 1.3f)
+                            gravity = android.view.Gravity.TOP
+                            hint = "Write anything…"
+                            background = null
+                            setTextColor(textColor)
+                            setHintTextColor(hintColor)
+                            setText(decodeNoteText(note.body))
+                            addTextChangedListener(
+                                object : TextWatcher {
+                                    override fun beforeTextChanged(
+                                        s: CharSequence?,
+                                        start: Int,
+                                        count: Int,
+                                        after: Int,
+                                    ) {}
+
+                                    override fun onTextChanged(
+                                        s: CharSequence?,
+                                        start: Int,
+                                        before: Int,
+                                        count: Int,
+                                    ) {}
+
+                                    override fun afterTextChanged(s: Editable?) {
+                                        if (s != null) body = encodeNoteText(s)
+                                    }
+                                },
+                            )
+                            editText = this
                         }
-                    }) { Text("Heading") }
-                    TextButton(
-                        onClick = { editText?.text?.insert(editText?.selectionStart?.coerceAtLeast(0) ?: 0, "\n• ") },
-                    ) { Text("List") }
+                    }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+                    CellDivider()
                     TextButton(onClick = {
-                        val field = editText
-                        if (field == null || field.selectionStart == field.selectionEnd) {
-                            error = "Select some text before adding a link."
+                        val edit = editText
+                        val at = edit?.selectionStart?.coerceAtLeast(0) ?: 0
+                        val url =
+                            edit
+                                ?.text
+                                ?.getSpans(at, at, URLSpan::class.java)
+                                ?.firstOrNull()
+                                ?.url
+                        if (url == null) {
+                            error = "Place the cursor in a link first."
                         } else {
-                            error = null
-                            linkDialog = true
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            } catch (
+                                _: Exception,
+                            ) {
+                                error = "Couldn't open that link."
+                            }
                         }
-                    }) { Text("Link") }
+                    }) { Text("Open selected link") }
                 }
-                CellDivider()
-                AndroidView(factory = { viewContext ->
-                    EditText(viewContext).apply {
-                        minLines = 14
-                        textSize = 17f
-                        setLineSpacing(0f, 1.3f)
-                        gravity = android.view.Gravity.TOP
-                        hint = "Write anything…"
-                        background = null
-                        setTextColor(textColor)
-                        setHintTextColor(hintColor)
-                        setText(decodeNoteText(note.body))
-                        addTextChangedListener(
-                            object : TextWatcher {
-                                override fun beforeTextChanged(
-                                    s: CharSequence?,
-                                    start: Int,
-                                    count: Int,
-                                    after: Int,
-                                ) {}
-
-                                override fun onTextChanged(
-                                    s: CharSequence?,
-                                    start: Int,
-                                    before: Int,
-                                    count: Int,
-                                ) {}
-
-                                override fun afterTextChanged(s: Editable?) {
-                                    if (s != null) body = encodeNoteText(s)
-                                }
-                            },
-                        )
-                        editText = this
-                    }
-                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-                CellDivider()
-                TextButton(onClick = {
-                    val edit = editText
-                    val at = edit?.selectionStart?.coerceAtLeast(0) ?: 0
-                    val url =
-                        edit
-                            ?.text
-                            ?.getSpans(at, at, URLSpan::class.java)
-                            ?.firstOrNull()
-                            ?.url
-                    if (url == null) {
-                        error = "Place the cursor in a link first."
-                    } else {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        } catch (
-                            _: Exception,
-                        ) {
-                            error = "Couldn't open that link."
-                        }
-                    }
-                }) { Text("Open selected link") }
-            }
-            SectionFooter("Select text to apply formatting.")
-            Spacer(Modifier.height(12.dp))
-            FieldGroup {
-                AppleTextField(
-                    group,
-                    { group = it },
-                    label = { Text("Group (optional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                AppleTextField(
-                    tags,
-                    { tags = it },
-                    label = { Text("Tags, separated by commas") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            }
-            note.dailyDate?.let { date ->
-                DailyActivitySection(
-                    date,
-                    note.id,
-                    notes,
-                    books,
-                    chapters,
-                    sessions,
-                    onOpen = { node ->
-                        scope.launch {
-                            save()
-                            onOpen(node)
-                        }
-                    },
-                    onOpenSession = { session ->
-                        scope.launch {
-                            save()
-                            onOpenSession(session)
-                        }
-                    },
-                )
-            }
-            ConnectionsSection(app, note.ownerId, note.copy(title = title).node(), nodes, connections, {
-                save()
-                true
-            }, onOpen)
-            SectionHeader("Photos")
-            InsetGroup { ActionCell("Add photo", { pickPhoto.launch("image/*") }) }
-            error?.let { Text(it, color = Apple.colors.red) }
-            photos.forEach { photo ->
-                val file = app.notes.photoFile(photo)
-                val bitmap = remember(photo.id, file.exists()) { if (file.exists()) decodeThumbnail(file.absolutePath) else null }
-                if (bitmap !=
-                    null
-                ) {
-                    Image(
-                        bitmap.asImageBitmap(),
-                        contentDescription = "Photo attached to note",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                SectionFooter("Select text to apply formatting.")
+                Spacer(Modifier.height(12.dp))
+                FieldGroup {
+                    AppleTextField(
+                        group,
+                        { group = it },
+                        label = { Text("Group (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
                     )
-                } else {
-                    Text("Photo is waiting to download.")
+                    AppleTextField(
+                        tags,
+                        { tags = it },
+                        label = { Text("Tags, separated by commas") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
                 }
+                note.dailyDate?.let { date ->
+                    DailyActivitySection(
+                        date,
+                        note.id,
+                        notes,
+                        books,
+                        chapters,
+                        sessions,
+                        onOpen = { node ->
+                            scope.launch {
+                                save()
+                                onOpen(node)
+                            }
+                        },
+                        onOpenSession = { session ->
+                            scope.launch {
+                                save()
+                                onOpenSession(session)
+                            }
+                        },
+                    )
+                }
+                ConnectionsSection(app, note.ownerId, note.copy(title = title).node(), nodes, connections, {
+                    save()
+                    true
+                }, onOpen)
+                SectionHeader("Photos")
+                InsetGroup { ActionCell("Add photo", { pickPhoto.launch("image/*") }) }
+                error?.let { Text(it, color = Apple.colors.red) }
+                photos.forEach { photo ->
+                    val file = app.notes.photoFile(photo)
+                    val bitmap = remember(photo.id, file.exists()) { if (file.exists()) decodeThumbnail(file.absolutePath) else null }
+                    if (bitmap !=
+                        null
+                    ) {
+                        Image(
+                            bitmap.asImageBitmap(),
+                            contentDescription = "Photo attached to note",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                        )
+                    } else {
+                        Text("Photo is waiting to download.")
+                    }
+                }
+                TrashAction("note") {
+                    save()
+                    app.trash.setDeleted(note.ownerId, "note", note.id, true)
+                    app.scheduleSync()
+                    onClose()
+                }
+                Spacer(Modifier.height(30.dp))
             }
-            TrashAction("note") {
-                save()
-                app.trash.setDeleted(note.ownerId, "note", note.id, true)
-                app.scheduleSync()
-                onClose()
-            }
-            Spacer(Modifier.height(30.dp))
-        }
         }
     }
     if (linkDialog) {
