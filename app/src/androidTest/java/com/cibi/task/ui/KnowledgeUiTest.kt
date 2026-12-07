@@ -33,6 +33,7 @@ class KnowledgeUiTest {
         compose.onNodeWithText("Topic name").performTextInput("Dream ideas")
         compose.onNodeWithText("Description").performTextInput("night images")
         compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("All topics").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Dream ideas").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Search your notes").performTextInput("night images")
@@ -46,6 +47,7 @@ class KnowledgeUiTest {
         compose.onNodeWithContentDescription("New note").performClick()
         compose.onNodeWithText("Title").performTextInput("First note")
         compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("All notes").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("First note").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("New topic").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("Topic name").performTextInput("First topic")

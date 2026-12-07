@@ -157,7 +157,7 @@ internal fun NoteEditor(
                         title,
                         { title = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Title", style = MaterialTheme.typography.headlineSmall) },
+                        label = { Text("Title") },
                         textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                         colors = transparentFieldColors(),
                     )
@@ -367,7 +367,7 @@ private fun transparentFieldColors() =
         unfocusedContainerColor = Color.Transparent,
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
-        unfocusedPlaceholderColor = Apple.colors.tertiaryLabel,
+        unfocusedLabelColor = Apple.colors.secondaryLabel,
     )
 
 private fun applySpan(

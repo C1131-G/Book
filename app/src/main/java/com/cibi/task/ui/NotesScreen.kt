@@ -137,7 +137,7 @@ internal fun NotesScreen(
             ) { onOpenDaily(selected.toString()) }
         }
 
-        SectionHeader("Notes")
+        SectionHeader("Your notes")
         if (groups.isNotEmpty() || tags.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterButton("Group", group ?: "All", group != null, Modifier.weight(1f)) { picker = Picker.GROUP }
@@ -147,7 +147,7 @@ internal fun NotesScreen(
         }
         InsetGroup {
             CollapseRow(
-                if (filtered.size == notes.size) "Notes" else "Notes (filtered)",
+                if (filtered.size == notes.size) "All notes" else "Filtered notes",
                 filtered.size,
                 showNotes,
             ) { showNotes = !showNotes }
@@ -171,7 +171,7 @@ internal fun NotesScreen(
 
         SectionHeader("Topics")
         InsetGroup {
-            CollapseRow("Topics", visibleTopics.size, showTopics) { showTopics = !showTopics }
+            CollapseRow("All topics", visibleTopics.size, showTopics) { showTopics = !showTopics }
             if (showTopics) {
                 visibleTopics.forEach { topic ->
                     CellDivider()
@@ -220,19 +220,21 @@ private fun FilterButton(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val source = remember { MutableInteractionSource() }
+    val open =
+        Modifier.clickable(
+            source,
+            indication = null,
+            role = Role.DropdownList,
+            onClickLabel = "Choose ${label.lowercase()}",
+            onClick = onClick,
+        )
     Row(
         modifier
             .heightIn(min = 48.dp)
             .scale(pressScale(source))
             .clip(RoundedCornerShape(14.dp))
             .background(if (active) primary.copy(alpha = 0.12f) else Apple.colors.fill)
-            .clickable(
-                source,
-                indication = null,
-                role = Role.DropdownList,
-                onClickLabel = "Choose ${label.lowercase()}",
-                onClick = onClick,
-            )
+            .then(open)
             .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

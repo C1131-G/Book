@@ -27,6 +27,7 @@ class CaptureTest {
         compose.onNodeWithContentDescription("New note").performClick()
         compose.onNodeWithText("Title").performTextInput("A private idea")
         compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("All notes").performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("A private idea").fetchSemanticsNodes().isNotEmpty()
         }

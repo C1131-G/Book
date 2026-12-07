@@ -28,6 +28,7 @@ class TrashUiTest {
         compose.setContent { AppleTheme { CnotHome(app, owner, {}, null) } }
         compose.onNodeWithContentDescription("New note").performClick()
         compose.onNodeWithText("Title").performTextInput("Restore me")
+        compose.onNodeWithText("Details").performClick()
         compose.onNodeWithText("Move to trash").performScrollTo().performClick()
         compose.onNodeWithText("Move note to trash?").assertIsDisplayed()
         compose.onAllNodesWithText("Move to trash")[1].performClick()
