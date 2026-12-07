@@ -1,10 +1,13 @@
 @file:Suppress("ktlint:standard:function-naming")
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.cibi.task.ui
 
 import android.app.DatePickerDialog
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,19 +19,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -74,6 +83,9 @@ internal fun NotesScreen(
     val selected = LocalDate.parse(selectedText)
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
+    var showNotes by rememberSaveable { mutableStateOf(false) }
+    var showTopics by rememberSaveable { mutableStateOf(false) }
+    var picker by remember { mutableStateOf<Picker?>(null) }
     val dailyDates = notes.mapNotNull { it.dailyDate }.toSet()
     val groups =
         (notes.map { it.groupName } + topics.map { it.groupName })
@@ -94,6 +106,20 @@ internal fun NotesScreen(
         }
     val visibleTopics = topics.filter { group == null || it.groupName == group }
 
+    when (picker) {
+        Picker.GROUP ->
+            PickerSheet("Group", listOf("All groups") + groups, group ?: "All groups", { picker = null }) {
+                group = it.takeIf { value -> value != "All groups" }
+                showNotes = true
+            }
+        Picker.TAG ->
+            PickerSheet("Tag", listOf("All tags") + tags, tag ?: "All tags", { picker = null }) {
+                tag = it.takeIf { value -> value != "All tags" }
+                showNotes = true
+            }
+        null -> Unit
+    }
+
     Screen(
         title = "Cnot",
         subtitle = "${greeting(LocalTime.now())} · ${today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))}",
@@ -111,37 +137,48 @@ internal fun NotesScreen(
             ) { onOpenDaily(selected.toString()) }
         }
 
-        SectionHeader(if (filtered.size == notes.size) "Your notes · ${notes.size}" else "Your notes · ${filtered.size} of ${notes.size}")
+        SectionHeader("Notes")
         if (groups.isNotEmpty() || tags.isNotEmpty()) {
-            InsetGroup {
-                if (groups.isNotEmpty()) FilterMenu("Group", "All groups", groups, group) { group = it }
-                if (groups.isNotEmpty() && tags.isNotEmpty()) CellDivider()
-                if (tags.isNotEmpty()) FilterMenu("Tag", "All tags", tags, tag) { tag = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterButton("Group", group ?: "All", group != null, Modifier.weight(1f)) { picker = Picker.GROUP }
+                FilterButton("Tag", tag ?: "All", tag != null, Modifier.weight(1f)) { picker = Picker.TAG }
             }
             Spacer(Modifier.height(12.dp))
         }
         InsetGroup {
-            if (filtered.isEmpty()) {
-                CellRow {
-                    Text(
-                        if (notes.isEmpty()) "Nothing written yet. Tap + to add a note." else "No notes match these filters.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Apple.colors.secondaryLabel,
-                    )
+            CollapseRow(
+                if (filtered.size == notes.size) "Notes" else "Notes (filtered)",
+                filtered.size,
+                showNotes,
+            ) { showNotes = !showNotes }
+            if (showNotes) {
+                if (filtered.isEmpty()) {
+                    CellDivider()
+                    CellRow {
+                        Text(
+                            if (notes.isEmpty()) "Nothing written yet. Tap + to add a note." else "No notes match these filters.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Apple.colors.secondaryLabel,
+                        )
+                    }
                 }
-            }
-            filtered.sortedByDescending { it.updatedAt }.forEachIndexed { index, note ->
-                if (index > 0) CellDivider()
-                NoteRow(note) { onOpenNote(note) }
+                filtered.sortedByDescending { it.updatedAt }.forEach { note ->
+                    CellDivider()
+                    NoteRow(note) { onOpenNote(note) }
+                }
             }
         }
 
         SectionHeader("Topics")
         InsetGroup {
-            visibleTopics.forEach { topic ->
-                ItemRow(topic.title, topic.groupName) { onOpenTopic(topic) }
-                CellDivider()
+            CollapseRow("Topics", visibleTopics.size, showTopics) { showTopics = !showTopics }
+            if (showTopics) {
+                visibleTopics.forEach { topic ->
+                    CellDivider()
+                    ItemRow(topic.title, topic.groupName) { onOpenTopic(topic) }
+                }
             }
+            CellDivider()
             ActionCell("New topic", onNewTopic)
         }
 
@@ -150,49 +187,115 @@ internal fun NotesScreen(
     }
 }
 
-/** A dropdown row: label on the left, current choice and chevron on the right. */
+private enum class Picker { GROUP, TAG }
+
+/** A row that shows a count and expands or collapses its list when tapped. */
 @Composable
-private fun FilterMenu(
-    label: String,
-    allLabel: String,
-    options: List<String>,
-    selected: String?,
-    onSelect: (String?) -> Unit,
+private fun CollapseRow(
+    title: String,
+    count: Int,
+    open: Boolean,
+    onToggle: () -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        CellRow(onClick = { open = true }) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    CellRow(onClick = onToggle) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text("$count", style = MaterialTheme.typography.bodyLarge, color = Apple.colors.secondaryLabel)
+        Icon(
+            if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+            contentDescription = if (open) "Hide $title" else "Show $title",
+            tint = Apple.colors.tertiaryLabel,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+    }
+}
+
+/** A dropdown-style filter: its name small above the chosen value, tinted once it narrows the list. */
+@Composable
+private fun FilterButton(
+    label: String,
+    value: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val source = remember { MutableInteractionSource() }
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .scale(pressScale(source))
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (active) primary.copy(alpha = 0.12f) else Apple.colors.fill)
+            .clickable(
+                source,
+                indication = null,
+                role = Role.DropdownList,
+                onClickLabel = "Choose ${label.lowercase()}",
+                onClick = onClick,
+            )
+            .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Apple.colors.secondaryLabel)
             Text(
-                selected ?: allLabel,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (selected == null) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.primary,
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (active) primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Icon(
-                Icons.Rounded.KeyboardArrowDown,
-                contentDescription = null,
-                tint = Apple.colors.tertiaryLabel,
-                modifier = Modifier.padding(start = 4.dp),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            (listOf<String?>(null) + options).forEach { option ->
-                DropdownMenuItem(
-                    text = {
+        Icon(
+            Icons.Rounded.KeyboardArrowDown,
+            contentDescription = null,
+            tint = if (active) primary else Apple.colors.secondaryLabel,
+        )
+    }
+}
+
+/** A bottom sheet listing the choices in one inset group; tapping one picks it and closes. */
+@Composable
+private fun PickerSheet(
+    title: String,
+    options: List<String>,
+    selected: String,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Apple.colors.groupedBackground,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Apple.gutter)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(16.dp))
+            InsetGroup {
+                options.forEachIndexed { index, name ->
+                    if (index > 0) CellDivider()
+                    CellRow(onClick = {
+                        onPick(name)
+                        onDismiss()
+                    }) {
                         Text(
-                            option ?: allLabel,
-                            fontWeight = if (option == selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (option == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (name == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
                         )
-                    },
-                    onClick = {
-                        onSelect(option)
-                        open = false
-                    },
-                )
+                        if (name == selected) {
+                            Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
             }
         }
     }

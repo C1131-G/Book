@@ -30,7 +30,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -95,6 +99,7 @@ internal fun NoteEditor(
     var editText by remember { mutableStateOf<EditText?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var linkDialog by remember { mutableStateOf(false) }
+    var details by remember(note.id) { mutableStateOf(false) }
     var link by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -238,72 +243,90 @@ internal fun NoteEditor(
                     }) { Text("Open selected link") }
                 }
                 SectionFooter("Select text to apply formatting.")
-                Spacer(Modifier.height(12.dp))
-                FieldGroup {
-                    AppleTextField(
-                        group,
-                        { group = it },
-                        label = { Text("Group (optional)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                    AppleTextField(
-                        tags,
-                        { tags = it },
-                        label = { Text("Tags, separated by commas") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                }
-                note.dailyDate?.let { date ->
-                    DailyActivitySection(
-                        date,
-                        note.id,
-                        notes,
-                        books,
-                        chapters,
-                        sessions,
-                        onOpen = { node ->
-                            scope.launch {
-                                save()
-                                onOpen(node)
-                            }
-                        },
-                        onOpenSession = { session ->
-                            scope.launch {
-                                save()
-                                onOpenSession(session)
-                            }
-                        },
-                    )
-                }
-                ConnectionsSection(app, note.ownerId, note.copy(title = title).node(), nodes, connections, {
-                    save()
-                    true
-                }, onOpen)
-                SectionHeader("Photos")
-                InsetGroup { ActionCell("Add photo", { pickPhoto.launch("image/*") }) }
                 error?.let { Text(it, color = Apple.colors.red) }
-                photos.forEach { photo ->
-                    val file = app.notes.photoFile(photo)
-                    val bitmap = remember(photo.id, file.exists()) { if (file.exists()) decodeThumbnail(file.absolutePath) else null }
-                    if (bitmap !=
-                        null
-                    ) {
-                        Image(
-                            bitmap.asImageBitmap(),
-                            contentDescription = "Photo attached to note",
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                Spacer(Modifier.height(12.dp))
+                InsetGroup {
+                    CellRow(onClick = { details = !details }) {
+                        Text("Details", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text(
+                            "Group, tags, links, photos",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Apple.colors.secondaryLabel,
                         )
-                    } else {
-                        Text("Photo is waiting to download.")
+                        Icon(
+                            if (details) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = if (details) "Hide details" else "Show details",
+                            tint = Apple.colors.tertiaryLabel,
+                        )
                     }
                 }
-                TrashAction("note") {
-                    save()
-                    app.trash.setDeleted(note.ownerId, "note", note.id, true)
-                    app.scheduleSync()
-                    onClose()
+                if (details) {
+                    Spacer(Modifier.height(12.dp))
+                    FieldGroup {
+                        AppleTextField(
+                            group,
+                            { group = it },
+                            label = { Text("Group (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                        AppleTextField(
+                            tags,
+                            { tags = it },
+                            label = { Text("Tags, separated by commas") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                    }
+                    note.dailyDate?.let { date ->
+                        DailyActivitySection(
+                            date,
+                            note.id,
+                            notes,
+                            books,
+                            chapters,
+                            sessions,
+                            onOpen = { node ->
+                                scope.launch {
+                                    save()
+                                    onOpen(node)
+                                }
+                            },
+                            onOpenSession = { session ->
+                                scope.launch {
+                                    save()
+                                    onOpenSession(session)
+                                }
+                            },
+                        )
+                    }
+                    ConnectionsSection(app, note.ownerId, note.copy(title = title).node(), nodes, connections, {
+                        save()
+                        true
+                    }, onOpen)
+                    SectionHeader("Photos")
+                    InsetGroup { ActionCell("Add photo", { pickPhoto.launch("image/*") }) }
+                    photos.forEach { photo ->
+                        val file = app.notes.photoFile(photo)
+                        val bitmap = remember(photo.id, file.exists()) { if (file.exists()) decodeThumbnail(file.absolutePath) else null }
+                        if (bitmap !=
+                            null
+                        ) {
+                            Image(
+                                bitmap.asImageBitmap(),
+                                contentDescription = "Photo attached to note",
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                            )
+                        } else {
+                            Text("Photo is waiting to download.")
+                        }
+                    }
+                    TrashAction("note") {
+                        save()
+                        app.trash.setDeleted(note.ownerId, "note", note.id, true)
+                        app.scheduleSync()
+                        onClose()
+                    }
                 }
                 Spacer(Modifier.height(30.dp))
             }
