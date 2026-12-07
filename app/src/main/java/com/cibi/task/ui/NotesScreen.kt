@@ -1,5 +1,4 @@
 @file:Suppress("ktlint:standard:function-naming")
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.cibi.task.ui
 
@@ -9,7 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,10 +45,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cibi.task.data.Note
 import com.cibi.task.data.Topic
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -105,12 +111,14 @@ internal fun NotesScreen(
             ) { onOpenDaily(selected.toString()) }
         }
 
-        SectionHeader("Your notes")
-        if (groups.isNotEmpty()) {
-            FilterPills("All groups", groups, group) { group = it }
-        }
-        if (tags.isNotEmpty()) {
-            FilterPills("All tags", tags, tag) { tag = it }
+        SectionHeader(if (filtered.size == notes.size) "Your notes · ${notes.size}" else "Your notes · ${filtered.size} of ${notes.size}")
+        if (groups.isNotEmpty() || tags.isNotEmpty()) {
+            InsetGroup {
+                if (groups.isNotEmpty()) FilterMenu("Group", "All groups", groups, group) { group = it }
+                if (groups.isNotEmpty() && tags.isNotEmpty()) CellDivider()
+                if (tags.isNotEmpty()) FilterMenu("Tag", "All tags", tags, tag) { tag = it }
+            }
+            Spacer(Modifier.height(12.dp))
         }
         InsetGroup {
             if (filtered.isEmpty()) {
@@ -122,12 +130,9 @@ internal fun NotesScreen(
                     )
                 }
             }
-            filtered.forEachIndexed { index, note ->
+            filtered.sortedByDescending { it.updatedAt }.forEachIndexed { index, note ->
                 if (index > 0) CellDivider()
-                ItemRow(
-                    note.title.ifBlank { note.dailyDate ?: "Untitled note" },
-                    listOf(note.groupName, note.tags).filter { it.isNotBlank() }.joinToString(" · "),
-                ) { onOpenNote(note) }
+                NoteRow(note) { onOpenNote(note) }
             }
         }
 
@@ -145,16 +150,86 @@ internal fun NotesScreen(
     }
 }
 
+/** A dropdown row: label on the left, current choice and chevron on the right. */
 @Composable
-private fun FilterPills(
+private fun FilterMenu(
+    label: String,
     allLabel: String,
     options: List<String>,
     selected: String?,
     onSelect: (String?) -> Unit,
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        ChoicePill(allLabel, selected == null, { onSelect(null) })
-        options.forEach { option -> ChoicePill(option, selected == option, { onSelect(option) }) }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        CellRow(onClick = { open = true }) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                selected ?: allLabel,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected == null) Apple.colors.secondaryLabel else MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(
+                Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = Apple.colors.tertiaryLabel,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            (listOf<String?>(null) + options).forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            option ?: allLabel,
+                            fontWeight = if (option == selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (option == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    onClick = {
+                        onSelect(option)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** A readable note row: bold title, two lines of the text, then group and last-edited date. */
+@Composable
+private fun NoteRow(
+    note: Note,
+    onClick: () -> Unit,
+) {
+    val preview = remember(note.body) { decodeNoteText(note.body).toString().replace(Regex("\\s+"), " ").trim().take(240) }
+    val edited = remember(note.updatedAt) { Instant.ofEpochMilli(note.updatedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM")) }
+    CellRow(onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                note.title.ifBlank { note.dailyDate ?: "Untitled note" },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (preview.isNotEmpty()) {
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Apple.colors.secondaryLabel,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                listOf(edited, note.groupName).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.labelMedium,
+                color = Apple.colors.tertiaryLabel,
+            )
+        }
     }
 }
 

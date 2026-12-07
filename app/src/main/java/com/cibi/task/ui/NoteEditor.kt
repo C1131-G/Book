@@ -21,18 +21,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,11 +46,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.cibi.task.CnotApplication
 import com.cibi.task.data.Book
 import com.cibi.task.data.Chapter
@@ -124,22 +132,32 @@ internal fun NoteEditor(
             onClose()
         }
     }
-    ModalBottomSheet(onDismissRequest = { finish() }, containerColor = Apple.colors.groupedBackground) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.9f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Apple.gutter),
-        ) {
-            SheetTitle(if (note.dailyDate != null) "Daily page" else "Note") { finish() }
-            Spacer(Modifier.height(12.dp))
-            FieldGroup {
-                AppleTextField(title, { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            }
-            Spacer(Modifier.height(12.dp))
-            InsetGroup {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+    Dialog(
+        onDismissRequest = { finish() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize(), color = Apple.colors.groupedBackground) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Apple.gutter),
+            ) {
+                SheetTitle(if (note.dailyDate != null) "Daily page" else "Note") { finish() }
+                Spacer(Modifier.height(8.dp))
+                InsetGroup {
+                    TextField(
+                        title,
+                        { title = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Title", style = MaterialTheme.typography.headlineSmall) },
+                        textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        colors = transparentFieldColors(),
+                    )
+                    CellDivider()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     TextButton(onClick = { editText?.let { applySpan(it, StyleSpan(Typeface.BOLD)) } }) { Text("Bold") }
                     TextButton(onClick = {
                         editText?.let {
@@ -163,7 +181,9 @@ internal fun NoteEditor(
                 CellDivider()
                 AndroidView(factory = { viewContext ->
                     EditText(viewContext).apply {
-                        minLines = 8
+                        minLines = 14
+                        textSize = 17f
+                        setLineSpacing(0f, 1.3f)
                         gravity = android.view.Gravity.TOP
                         hint = "Write anything…"
                         background = null
@@ -193,7 +213,7 @@ internal fun NoteEditor(
                         )
                         editText = this
                     }
-                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                 CellDivider()
                 TextButton(onClick = {
                     val edit = editText
@@ -287,6 +307,7 @@ internal fun NoteEditor(
             }
             Spacer(Modifier.height(30.dp))
         }
+        }
     }
     if (linkDialog) {
         AlertDialog(
@@ -315,6 +336,16 @@ internal fun NoteEditor(
         )
     }
 }
+
+@Composable
+private fun transparentFieldColors() =
+    TextFieldDefaults.colors(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        unfocusedPlaceholderColor = Apple.colors.tertiaryLabel,
+    )
 
 private fun applySpan(
     edit: EditText,
