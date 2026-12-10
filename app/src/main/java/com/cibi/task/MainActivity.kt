@@ -49,7 +49,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         owner = prefs.getString("owner", null)
-        locked = owner != null
+        locked = owner != null && lockDue()
         val client = app.client
         if (client == null) {
             loading = false
@@ -60,7 +60,8 @@ class MainActivity : FragmentActivity() {
                         is SessionStatus.Authenticated -> {
                             val newOwner = status.session.user?.id
                             if (newOwner != null) {
-                                if (owner != newOwner) locked = !signingIn && prefs.getBoolean("has-session", false)
+                                if (owner != newOwner) locked = !signingIn && prefs.getBoolean("has-session", false) && lockDue()
+                                if (signingIn) rememberUnlock()
                                 owner = newOwner
                                 prefs
                                     .edit()
@@ -142,12 +143,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        val background = prefs.getLong("background-at", 0L)
-        if (owner != null &&
-            !locked &&
-            background > 0 &&
-            System.currentTimeMillis() - background >= 300_000
-        ) {
+        if (owner != null && !locked && lockDue()) {
             locked = true
             requestedUnlock = false
         }
@@ -156,11 +152,6 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         maybeUnlock()
-    }
-
-    override fun onStop() {
-        prefs.edit().putLong("background-at", System.currentTimeMillis()).apply()
-        super.onStop()
     }
 
     private fun maybeUnlock() {
@@ -229,8 +220,12 @@ class MainActivity : FragmentActivity() {
         locked = false
         requestedUnlock = false
         message = null
-        prefs.edit().putLong("background-at", 0L).apply()
+        rememberUnlock()
     }
+
+    private fun lockDue() = unlockDue(prefs.getLong("unlocked-at", 0L))
+
+    private fun rememberUnlock() = prefs.edit().putLong("unlocked-at", System.currentTimeMillis()).apply()
 
     private fun signOut() {
         val user = owner ?: return

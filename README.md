@@ -16,7 +16,7 @@ In Settings, use **Export all data** to create a private ZIP containing Cnot not
 
 Settings also has **Delete all Cnot data**. It syncs first, then queues permanent removal of Cnot data and files from this phone and the shared cloud project. Your login account and the other apps' data are not deleted. Export a backup first if needed, and remain signed in until sync finishes.
 
-Cnot queues network-constrained background sync and retries when offline. Signing out waits for local changes to sync. If a cloud note has changed since this phone last synced it, Cnot retains the cloud version and saves the local version as a separate `Recovered:` note. Device biometrics or screen lock protect an existing session on reopen, as in Crou.
+Cnot queues network-constrained background sync and retries when offline. Signing out waits for local changes to sync. If a cloud note has changed since this phone last synced it, Cnot retains the cloud version and saves the local version as a separate `Recovered:` note. Cnot asks for your fingerprint or screen lock once every 72 hours and opens without a lock in between.
 
 ## Shared Supabase project
 
